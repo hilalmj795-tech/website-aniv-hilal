@@ -1,0 +1,153 @@
+@import 'leaflet/dist/leaflet.css';
+
+@tailwind base;
+@tailwind components;
+@tailwind utilities;
+
+:root {
+  color-scheme: light;
+}
+
+html,
+body {
+  background-color: #fff8f5;
+  color: #211a15;
+  overflow-x: hidden;
+}
+
+.material-symbols-outlined {
+  display: inline-block;
+  width: 1em;
+  height: 1em;
+  line-height: 1 !important;
+  box-sizing: content-box;
+  overflow: hidden;
+  white-space: nowrap;
+  direction: ltr;
+  vertical-align: middle;
+}
+
+[hidden] {
+  display: none !important;
+}
+
+/* Motion keyframes inspired by wealthclub.id */
+@keyframes wc-bob {
+  0%,
+  100% {
+    transform: translateY(0px);
+  }
+  50% {
+    transform: translateY(-6px);
+  }
+}
+
+@keyframes lh-sweep {
+  0% {
+    transform: translateX(-120%) skewX(-18deg);
+  }
+  45%,
+  100% {
+    transform: translateX(240%) skewX(-18deg);
+  }
+}
+
+@keyframes lh-twinkle {
+  0%,
+  100% {
+    opacity: 0.35;
+    transform: scale(0.9);
+  }
+  50% {
+    opacity: 1;
+    transform: scale(1.12);
+  }
+}
+
+@keyframes wc-marquee-x {
+  0% {
+    transform: translateX(0%);
+  }
+  100% {
+    transform: translateX(-50%);
+  }
+}
+
+@keyframes pin-pulse {
+  0% {
+    transform: scale(1);
+    opacity: 0.55;
+  }
+  70% {
+    transform: scale(1.85);
+    opacity: 0;
+  }
+  100% {
+    transform: scale(1.85);
+    opacity: 0;
+  }
+}
+
+.animate-wc-bob {
+  animation: wc-bob 4.2s ease-in-out infinite;
+}
+
+.animate-lh-sweep {
+  animation: lh-sweep 5.5s cubic-bezier(0.2, 0, 0, 1) infinite;
+}
+
+.animate-lh-twinkle {
+  animation: lh-twinkle 2.6s ease-in-out infinite;
+}
+
+.animate-marquee-x {
+  animation: wc-marquee-x 28s linear infinite;
+}
+
+.animate-marquee-x:hover {
+  animation-play-state: paused;
+}
+
+/* Leaflet Tactile Scrapbook theme overrides */
+.leaflet-container {
+  font-family: 'Poppins', system-ui, sans-serif !important;
+  background-color: #faebe2 !important;
+  z-index: 1;
+}
+
+.bogor-warm-tiles .leaflet-tile-pane {
+  filter: sepia(0.14) saturate(0.92) brightness(1.01) contrast(0.96);
+}
+
+.leaflet-popup-content-wrapper {
+  background: #ffffff !important;
+  color: #211a15 !important;
+  border-radius: 12px !important;
+  border: 1px solid #d9c1bd !important;
+  box-shadow: 0 8px 24px -6px rgba(33, 26, 21, 0.14) !important;
+  padding: 2px !important;
+}
+
+.leaflet-popup-tip {
+  background: #ffffff !important;
+  border: 1px solid #d9c1bd !important;
+}
+
+.custom-pin-wrapper {
+  background: transparent !important;
+  border: none !important;
+}
+
+.custom-pin-halo {
+  animation: pin-pulse 2.2s ease-out infinite;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .animate-wc-bob,
+  .animate-lh-sweep,
+  .animate-lh-twinkle,
+  .animate-marquee-x,
+  .custom-pin-halo {
+    animation: none !important;
+  }
+}

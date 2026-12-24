@@ -1,0 +1,9 @@
+node_modules/
+.next/
+out/
+.env*.local
+data/
+*.log
+stitch-screens/
+stitch_document_frontend_interface/
+*.zip

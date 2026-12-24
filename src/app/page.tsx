@@ -1,0 +1,201 @@
+'use client';
+
+import { useCallback, useEffect, useState } from 'react';
+import { AnimatePresence, motion } from 'framer-motion';
+import { CelebrationScreen } from '@/components/CelebrationScreen';
+import { CountdownScreen } from '@/components/CountdownScreen';
+import { JourneyScreen } from '@/components/JourneyScreen';
+import { PinGateScreen } from '@/components/PinGateScreen';
+import { JourneyResponse, PublicStatusResponse } from '@/lib/types';
+
+type ActiveView = 'loading' | 'countdown' | 'newyear' | 'pin' | 'journey' | 'celebration';
+
+export default function HomePage() {
+  const [status, setStatus] = useState<PublicStatusResponse | null>(null);
+  const [journey, setJourney] = useState<JourneyResponse | null>(null);
+  const [view, setView] = useState<ActiveView>('loading');
+  const [sawNewYearTransition, setSawNewYearTransition] = useState(false);
+
+  const loadJourney = useCallback(async () => {
+    const res = await fetch('/api/journey', { cache: 'no-store' });
+    if (res.status === 401) {
+      setView('pin');
+      return;
+    }
+    if (res.status === 403) {
+      setView('countdown');
+      return;
+    }
+    if (!res.ok) return;
+    const data = (await res.json()) as JourneyResponse;
+    setJourney(data);
+    setView((prev) => {
+      if (prev === 'celebration') return 'celebration';
+      return 'journey';
+    });
+  }, []);
+
+  const syncStatus = useCallback(async () => {
+    try {
+      const res = await fetch('/api/status', { cache: 'no-store' });
+      if (!res.ok) return;
+      const data = (await res.json()) as PublicStatusResponse;
+      setStatus(data);
+
+      if (!data.isUnlocked) {
+        setView('countdown');
+        return;
+      }
+
+      // If transitioning from countdown -> unlocked without refresh, show "Happy Newyear MJ!"
+      setView((current) => {
+        if (current === 'countdown' && !sawNewYearTransition) {
+          setSawNewYearTransition(true);
+          return 'newyear';
+        }
+        return current;
+      });
+
+      if (data.requirePin && !data.isAuthenticated) {
+        setView((current) => (current === 'newyear' ? 'newyear' : 'pin'));
+        return;
+      }
+
+      // Already unlocked & authenticated
+      setView((current) => {
+        if (current === 'newyear') return 'newyear';
+        return current;
+      });
+    } catch {
+      // Keep current state on transient network glitch
+    }
+  }, [sawNewYearTransition]);
+
+  // Initial load
+  useEffect(() => {
+    let mounted = true;
+    (async () => {
+      const res = await fetch('/api/status', { cache: 'no-store' });
+      if (!mounted || !res.ok) return;
+      const data = (await res.json()) as PublicStatusResponse;
+      setStatus(data);
+
+      if (!data.isUnlocked) {
+        setView('countdown');
+      } else if (data.requirePin && !data.isAuthenticated) {
+        setView('newyear');
+      } else {
+        await loadJourney();
+      }
+    })();
+    return () => {
+      mounted = false;
+    };
+  }, [loadJourney]);
+
+  // Background poll while locked (detects server unlock or Admin testMode change without refresh)
+  useEffect(() => {
+    if (view !== 'countdown') return;
+    const interval = setInterval(() => {
+      syncStatus();
+    }, 8000);
+    return () => clearInterval(interval);
+  }, [view, syncStatus]);
+
+  async function handleCountdownReachZero() {
+    await syncStatus();
+    setSawNewYearTransition(true);
+    setView('newyear');
+  }
+
+  async function handleContinueAfterNewYear() {
+    if (!status) return;
+    if (status.requirePin && !status.isAuthenticated) {
+      setView('pin');
+      return;
+    }
+    await loadJourney();
+  }
+
+  async function handlePinSuccess() {
+    await syncStatus();
+    await loadJourney();
+  }
+
+  if (view === 'loading' || !status) {
+    return (
+      <div className="min-h-screen flex flex-col items-center justify-center gap-gutter-sm bg-surface text-on-surface-variant">
+        <span className="material-symbols-outlined text-headline-lg text-primary animate-spin">
+          progress_activity
+        </span>
+        <span className="font-label text-label-sm">Menyiapkan halaman...</span>
+      </div>
+    );
+  }
+
+  return (
+    <AnimatePresence mode="wait">
+      {(view === 'countdown' || view === 'newyear') && (
+        <motion.div
+          key="countdown-shell"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.3 }}
+        >
+          <CountdownScreen
+            serverNowMs={status.serverNowMs}
+            targetMs={status.targetMs}
+            unlockAtIso={status.unlockAtIso}
+            isUnlocked={view === 'newyear' || status.isUnlocked}
+            onCountdownReachZero={handleCountdownReachZero}
+            onContinueUnlocked={handleContinueAfterNewYear}
+          />
+        </motion.div>
+      )}
+
+      {view === 'pin' && (
+        <motion.div
+          key="pin-shell"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.3 }}
+        >
+          <PinGateScreen onSuccess={handlePinSuccess} />
+        </motion.div>
+      )}
+
+      {view === 'journey' && journey && (
+        <motion.div
+          key="journey-shell"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.3 }}
+        >
+          <JourneyScreen
+            journey={journey}
+            onRefreshJourney={loadJourney}
+            onOpenCelebration={() => setView('celebration')}
+          />
+        </motion.div>
+      )}
+
+      {view === 'celebration' && journey && (
+        <motion.div
+          key="celebration-shell"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.35 }}
+        >
+          <CelebrationScreen
+            journey={journey}
+            onBackToMap={() => setView('journey')}
+          />
+        </motion.div>
+      )}
+    </AnimatePresence>
+  );
+}
