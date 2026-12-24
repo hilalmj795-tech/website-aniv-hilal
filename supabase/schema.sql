@@ -71,6 +71,9 @@ revoke all on table public.places from anon, authenticated;
 revoke all on table public.progress from anon, authenticated;
 revoke all on table public.photos from anon, authenticated;
 
+grant usage on schema public to service_role;
+grant select, insert, update, delete on table public.settings, public.places, public.progress, public.photos to service_role;
+
 -- Seed awal settings
 insert into public.settings (id)
 values (1)
