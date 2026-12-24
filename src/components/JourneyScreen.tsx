@@ -519,7 +519,7 @@ export function JourneyScreen({
                             }))
                           }
                           placeholder="Tulis catatan singkat sebelum unggah foto (opsional)..."
-                          className="w-full rounded-sm bg-surface-container-lowest border border-outline-variant px-gutter-md py-gutter-xs font-body text-label-sm text-on-surface placeholder:text-on-surface-variant/65 focus:outline-none focus:border-primary"
+                          className="w-full rounded-sm bg-surface-container-lowest border border-outline-variant px-gutter-md py-gutter-xs font-body text-base sm:text-label-sm text-on-surface placeholder:text-on-surface-variant/65 focus:outline-none focus:border-primary"
                         />
                       )}
 
@@ -702,7 +702,7 @@ export function JourneyScreen({
                       type="text"
                       value={modalCaption}
                       onChange={(e) => setModalCaption(e.target.value)}
-                      className="flex-1 rounded-sm bg-surface-container-low border border-outline-variant px-gutter-md py-gutter-xs font-body text-body-md text-on-surface focus:outline-none focus:border-primary"
+                      className="flex-1 rounded-sm bg-surface-container-low border border-outline-variant px-gutter-md py-gutter-xs font-body text-base sm:text-body-md text-on-surface focus:outline-none focus:border-primary"
                     />
                     <button
                       type="button"
