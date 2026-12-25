@@ -239,7 +239,7 @@ export function CountdownScreen({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.45 }}
-          className="relative min-h-screen flex flex-col justify-between px-page-margin py-gutter-xl max-w-md mx-auto overflow-hidden"
+          className="relative min-h-screen flex flex-col justify-between px-page-margin pt-gutter-xl pb-20 max-w-md mx-auto overflow-hidden"
         >
           {/* Subtle floating ambient warm orbs */}
           <div className="pointer-events-none fixed inset-0 overflow-hidden -z-10" aria-hidden="true">
@@ -297,8 +297,8 @@ export function CountdownScreen({
                   animate={{ scale: 1 }}
                   transition={{ duration: 0.8, ease: [0.2, 0, 0, 1] }}
                   src="/images/wait-mj-hero.jpg"
-                  alt="Wait ya MJ!"
-                  className="w-full h-80 object-cover object-[50%_36%]"
+                  alt="Dr Doom — Tunggu ya MJ!"
+                  className="w-full aspect-[4/5] object-cover object-[50%_68%]"
                 />
                 <span
                   aria-hidden="true"
@@ -324,7 +324,7 @@ export function CountdownScreen({
                   >
                     favorite
                   </span>
-                  <span className="font-label text-label-sm">Kejutan Anniversary ke-2</span>
+                  <span className="font-label text-label-sm">hmmm ini apa ya?</span>
                 </motion.span>
 
                 <motion.h1
@@ -333,7 +333,7 @@ export function CountdownScreen({
                   transition={{ delay: 0.22, duration: 0.6, ease: [0.2, 0, 0, 1] }}
                   className="font-headline text-display-lg-mobile md:text-display-lg text-primary text-balance"
                 >
-                  Wait ya MJ!
+                  Tunggu ya MJ! hihi
                 </motion.h1>
 
                 <motion.p
@@ -342,7 +342,7 @@ export function CountdownScreen({
                   transition={{ delay: 0.32, duration: 0.4 }}
                   className="font-body text-body-md text-on-surface-variant text-pretty max-w-prose"
                 >
-                  Halaman ini masih terkunci sampai pergantian tahun. Sabar sebentar ya, ada perjalanan spesial di Bogor menunggu kita.
+                  Kata Dr Doom Aplikasi ini belum bisa dibuka ya, nanti kalo timer nya abis baru bisa dibuka. kamu yang sabar yaaa nunggunya buyyy!
                 </motion.p>
               </div>
             </motion.div>
