@@ -49,8 +49,7 @@ export function CelebrationScreen({ journey, onBackToMap }: CelebrationScreenPro
   } | null>(null);
 
   const audioRef = useRef<HTMLAudioElement | null>(null);
-  const audioCtxRef = useRef<AudioContext | null>(null);
-  const chimeTimerRef = useRef<ReturnType<typeof setInterval> | null>(null);
+  const musicSrc = settings.musicUrl?.trim() || '/audio/if-i-had-a-gun.mp3';
 
   // Trigger romantic warm confetti on celebration enter
   useEffect(() => {
@@ -88,71 +87,38 @@ export function CelebrationScreen({ journey, onBackToMap }: CelebrationScreenPro
   }, []);
 
   useEffect(() => {
-    return () => {
-      if (chimeTimerRef.current) clearInterval(chimeTimerRef.current);
-      if (audioRef.current) {
-        audioRef.current.pause();
-        audioRef.current = null;
-      }
-      if (audioCtxRef.current) {
-        audioCtxRef.current.close().catch(() => {});
-        audioCtxRef.current = null;
-      }
-    };
-  }, []);
+    if (!settings.musicEnabled) return;
 
-  function playWarmNote(freq: number) {
-    const ctx = audioCtxRef.current;
-    if (!ctx) return;
-    const osc = ctx.createOscillator();
-    const gain = ctx.createGain();
-    osc.type = 'sine';
-    osc.frequency.setValueAtTime(freq, ctx.currentTime);
-    gain.gain.setValueAtTime(0.04, ctx.currentTime);
-    gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + 1.2);
-    osc.connect(gain);
-    gain.connect(ctx.destination);
-    osc.start();
-    osc.stop(ctx.currentTime + 1.25);
-  }
+    const audio = new Audio(musicSrc);
+    audio.loop = true;
+    audio.preload = 'auto';
+    audioRef.current = audio;
+
+    // Attempt autoplay (works seamlessly if user tapped into CelebrationScreen; otherwise button plays on tap)
+    audio
+      .play()
+      .then(() => setIsPlaying(true))
+      .catch(() => setIsPlaying(false));
+
+    return () => {
+      audio.pause();
+      audioRef.current = null;
+    };
+  }, [musicSrc, settings.musicEnabled]);
 
   function toggleMusic() {
-    const next = !isPlaying;
-    setIsPlaying(next);
+    const audio = audioRef.current || new Audio(musicSrc);
+    audio.loop = true;
+    audioRef.current = audio;
 
-    if (settings.musicUrl) {
-      if (!audioRef.current) {
-        audioRef.current = new Audio(settings.musicUrl);
-        audioRef.current.loop = true;
-      }
-      if (next) {
-        audioRef.current.play().catch(() => {});
-      } else {
-        audioRef.current.pause();
-      }
-      return;
-    }
-
-    if (next) {
-      const AudioCtx =
-        window.AudioContext ||
-        (window as unknown as { webkitAudioContext: typeof AudioContext }).webkitAudioContext;
-      if (AudioCtx) {
-        audioCtxRef.current = audioCtxRef.current || new AudioCtx();
-        if (audioCtxRef.current.state === 'suspended') {
-          audioCtxRef.current.resume().catch(() => {});
-        }
-        const notes = [523.25, 659.25, 783.99, 659.25, 587.33, 659.25];
-        let step = 0;
-        playWarmNote(notes[0]);
-        chimeTimerRef.current = setInterval(() => {
-          step = (step + 1) % notes.length;
-          playWarmNote(notes[step]);
-        }, 950);
-      }
-    } else if (chimeTimerRef.current) {
-      clearInterval(chimeTimerRef.current);
-      chimeTimerRef.current = null;
+    if (isPlaying) {
+      audio.pause();
+      setIsPlaying(false);
+    } else {
+      audio
+        .play()
+        .then(() => setIsPlaying(true))
+        .catch(() => setIsPlaying(false));
     }
   }
 
@@ -201,16 +167,22 @@ export function CelebrationScreen({ journey, onBackToMap }: CelebrationScreenPro
         </button>
 
         {settings.musicEnabled && (
-          <button
+          <motion.button
             type="button"
             onClick={toggleMusic}
-            className="inline-flex items-center gap-gutter-xs rounded-full bg-surface-container-low border border-outline-variant px-gutter-md py-gutter-xs font-label text-label-sm text-primary hover:bg-surface-container"
+            animate={!isPlaying ? { scale: [1, 1.04, 1] } : { scale: 1 }}
+            transition={!isPlaying ? { duration: 1.8, repeat: Infinity } : undefined}
+            className={`inline-flex items-center gap-gutter-xs rounded-full border px-gutter-md py-gutter-xs font-label text-label-sm transition-colors ${
+              isPlaying
+                ? 'bg-primary text-on-primary border-primary'
+                : 'bg-secondary-container text-on-secondary-container border-outline-variant hover:bg-surface-container'
+            }`}
           >
             <span className="material-symbols-outlined text-label-sm" aria-hidden="true">
               {isPlaying ? 'pause_circle' : 'music_note'}
             </span>
-            <span>{isPlaying ? 'Jeda Musik' : 'Putar Musik'}</span>
-          </button>
+            <span>{isPlaying ? 'Jeda • If I Had a Gun' : 'Putar Musik'}</span>
+          </motion.button>
         )}
       </motion.header>
 

@@ -43,8 +43,14 @@ self.addEventListener('fetch', (event) => {
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Never cache API calls or streaming video files
-  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/videos/')) return;
+  // Never cache API calls or streaming media files
+  if (
+    url.pathname.startsWith('/api/') ||
+    url.pathname.startsWith('/videos/') ||
+    url.pathname.startsWith('/audio/')
+  ) {
+    return;
+  }
 
   if (
     url.pathname.startsWith('/images/') ||

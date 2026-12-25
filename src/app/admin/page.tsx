@@ -496,7 +496,7 @@ export default function AdminPage() {
                 type="text"
                 value={settings.musicUrl}
                 onChange={(e) => setSettings({ ...settings, musicUrl: e.target.value })}
-                placeholder="Kosongkan untuk nada bawaan lembut"
+                placeholder="Kosongkan untuk lagu bawaan (If I Had a Gun 1:17-1:56)"
                 className="rounded-sm bg-surface-container-low border border-outline-variant px-gutter-md py-gutter-sm font-body text-body-md"
               />
             </label>
