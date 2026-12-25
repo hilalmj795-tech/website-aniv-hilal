@@ -53,9 +53,9 @@ export function CountdownScreen({
   const reachedZeroRef = useRef<boolean>(false);
   const videoRef = useRef<HTMLVideoElement | null>(null);
   const firedFinaleConfettiRef = useRef<boolean>(false);
+  const fallbackTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  const [isMuted, setIsMuted] = useState<boolean>(true);
-  const [isPaused, setIsPaused] = useState<boolean>(false);
+  const [needsTapToPlay, setNeedsTapToPlay] = useState<boolean>(false);
   const [showContinueCta, setShowContinueCta] = useState<boolean>(false);
   const [videoEnded, setVideoEnded] = useState<boolean>(false);
 
@@ -84,45 +84,47 @@ export function CountdownScreen({
     });
   }, []);
 
-  // Attempt playback when unlocked (try unmuted first, fallback smoothly to muted autoplay for iOS/Chrome)
+  const scheduleFallbackCta = useCallback(() => {
+    if (fallbackTimerRef.current) clearTimeout(fallbackTimerRef.current);
+    fallbackTimerRef.current = setTimeout(() => {
+      setShowContinueCta(true);
+    }, 7000);
+  }, []);
+
+  // Attempt unmuted playback when unlocked; if browser blocks unmuted autoplay, pause cleanly at 0:00 for 1 tap
   useEffect(() => {
     if (!isUnlocked) {
+      setNeedsTapToPlay(false);
       setShowContinueCta(false);
       setVideoEnded(false);
       firedFinaleConfettiRef.current = false;
+      if (fallbackTimerRef.current) clearTimeout(fallbackTimerRef.current);
       return;
     }
 
-    const fallbackTimer = setTimeout(() => {
-      setShowContinueCta(true);
-    }, 6800);
-
     const video = videoRef.current;
-    if (!video) return () => clearTimeout(fallbackTimer);
+    if (!video) return;
 
-    const startPlayback = async () => {
+    const tryPlayUnmuted = async () => {
       try {
         video.muted = false;
+        video.currentTime = 0;
         await video.play();
-        setIsMuted(false);
-        setIsPaused(false);
+        setNeedsTapToPlay(false);
+        scheduleFallbackCta();
       } catch {
-        // Browser blocked unmuted autoplay without user tap -> start muted automatically
-        try {
-          video.muted = true;
-          await video.play();
-          setIsMuted(true);
-          setIsPaused(false);
-        } catch {
-          setIsPaused(true);
-          setShowContinueCta(true);
-        }
+        // Browser requires a user tap before playing unmuted video
+        video.pause();
+        video.currentTime = 0;
+        setNeedsTapToPlay(true);
       }
     };
 
-    startPlayback();
-    return () => clearTimeout(fallbackTimer);
-  }, [isUnlocked]);
+    tryPlayUnmuted();
+    return () => {
+      if (fallbackTimerRef.current) clearTimeout(fallbackTimerRef.current);
+    };
+  }, [isUnlocked, scheduleFallbackCta]);
 
   useEffect(() => {
     if (isUnlocked) {
@@ -149,7 +151,6 @@ export function CountdownScreen({
   function handleVideoTimeUpdate() {
     const video = videoRef.current;
     if (!video) return;
-    // "HAPPY NEW YEAR 2027" text illuminates around ~6.8s in the video
     if (video.currentTime >= 6.8) {
       setShowContinueCta(true);
       if (!firedFinaleConfettiRef.current) {
@@ -168,39 +169,21 @@ export function CountdownScreen({
     }
   }
 
-  async function handleToggleSound() {
+  async function handleStartWithSound() {
     const video = videoRef.current;
     if (!video) return;
-    const nextMuted = !isMuted;
-    video.muted = nextMuted;
-    setIsMuted(nextMuted);
-    if (video.paused) {
-      try {
-        await video.play();
-        setIsPaused(false);
-      } catch {}
+    firedFinaleConfettiRef.current = false;
+    setVideoEnded(false);
+    setNeedsTapToPlay(false);
+    video.muted = false;
+    if (video.ended || needsTapToPlay) {
+      video.currentTime = 0;
     }
-  }
-
-  async function handleTapVideoSurface() {
-    const video = videoRef.current;
-    if (!video) return;
-    if (video.paused) {
-      try {
-        video.muted = false;
-        await video.play();
-        setIsMuted(false);
-        setIsPaused(false);
-      } catch {
-        video.muted = true;
-        await video.play().catch(() => {});
-        setIsPaused(false);
-      }
-      return;
-    }
-    if (isMuted) {
-      video.muted = false;
-      setIsMuted(false);
+    try {
+      await video.play();
+      scheduleFallbackCta();
+    } catch {
+      setNeedsTapToPlay(true);
     }
   }
 
@@ -209,17 +192,14 @@ export function CountdownScreen({
     if (!video) return;
     firedFinaleConfettiRef.current = false;
     setVideoEnded(false);
+    setNeedsTapToPlay(false);
+    video.muted = false;
     video.currentTime = 0;
     try {
-      video.muted = false;
       await video.play();
-      setIsMuted(false);
-      setIsPaused(false);
+      scheduleFallbackCta();
     } catch {
-      video.muted = true;
-      await video.play().catch(() => {});
-      setIsMuted(true);
-      setIsPaused(false);
+      setNeedsTapToPlay(true);
     }
   }
 
@@ -301,13 +281,12 @@ export function CountdownScreen({
             transition={{ duration: 0.4, ease: [0.2, 0, 0, 1] }}
             className="flex flex-col items-center text-center gap-gutter-xl my-auto py-gutter-xl"
           >
-            {/* Envelope & Wax Seal Hero Card */}
+            {/* Hero Card */}
             <motion.div
               whileHover={{ y: -2 }}
               transition={{ duration: 0.25 }}
               className="relative w-full rounded-lg overflow-hidden border border-outline-variant bg-surface-container-lowest shadow-sm"
             >
-              {/* Shimmer sweep */}
               <div className="pointer-events-none absolute inset-0 overflow-hidden z-10" aria-hidden="true">
                 <div className="w-1/3 h-full bg-gradient-to-r from-transparent via-white/30 to-transparent animate-lh-sweep" />
               </div>
@@ -420,27 +399,27 @@ export function CountdownScreen({
           animate={{ opacity: 1 }}
           exit={{ opacity: 0 }}
           transition={{ duration: 0.5 }}
-          className="fixed inset-0 z-[950] bg-black text-white flex flex-col items-center justify-between overflow-hidden"
+          onClick={needsTapToPlay ? handleStartWithSound : undefined}
+          className={`fixed inset-0 z-[950] bg-black text-white flex flex-col items-center justify-between overflow-hidden ${
+            needsTapToPlay ? 'cursor-pointer' : ''
+          }`}
           style={{
             paddingTop: 'max(16px, env(safe-area-inset-top))',
             paddingBottom: 'max(20px, env(safe-area-inset-bottom))',
           }}
         >
-          {/* Full-screen Fireworks Video */}
+          {/* Full-screen Fireworks Video (sound ALWAYS ON, no mute toggle) */}
           <video
             ref={videoRef}
             src="/videos/happy-new-year-2027.mp4"
             playsInline
-            autoPlay
-            muted={isMuted}
             preload="auto"
-            onClick={handleTapVideoSurface}
             onTimeUpdate={handleVideoTimeUpdate}
             onEnded={handleVideoEnded}
-            className="absolute inset-0 w-full h-full object-contain md:object-contain bg-black cursor-pointer"
+            className="absolute inset-0 w-full h-full object-contain bg-black"
           />
 
-          {/* Subtle top & bottom dark gradient scrims for legibility */}
+          {/* Subtle top & bottom gradient scrims */}
           <div
             aria-hidden="true"
             className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-black/70 to-transparent"
@@ -450,7 +429,7 @@ export function CountdownScreen({
             className="pointer-events-none absolute inset-x-0 bottom-0 h-56 bg-gradient-to-t from-black/85 via-black/45 to-transparent"
           />
 
-          {/* Top Bar: New Year Badge + Sound Toggle */}
+          {/* Top Bar */}
           <div className="relative z-10 w-full max-w-md px-page-margin flex items-center justify-between gap-gutter-sm">
             <span className="inline-flex items-center gap-gutter-xs rounded-full bg-white/15 backdrop-blur-md border border-amber-300/35 px-gutter-md py-gutter-xs font-mono text-label-sm text-amber-200">
               <span
@@ -463,47 +442,57 @@ export function CountdownScreen({
               <span>Happy New Year 2027</span>
             </span>
 
-            <motion.button
-              type="button"
-              onClick={handleToggleSound}
-              animate={
-                isMuted
-                  ? { scale: [1, 1.05, 1] }
-                  : { scale: 1 }
-              }
-              transition={isMuted ? { duration: 1.4, repeat: Infinity } : undefined}
-              className={`inline-flex items-center gap-1.5 rounded-full px-gutter-md py-gutter-xs font-label text-label-sm backdrop-blur-md border transition-colors ${
-                isMuted
-                  ? 'bg-amber-400 text-stone-950 border-amber-200 font-semibold shadow-lg'
-                  : 'bg-white/15 text-white border-white/25 hover:bg-white/25'
-              }`}
-            >
-              <span className="material-symbols-outlined text-label-lg" aria-hidden="true">
-                {isMuted ? 'volume_off' : 'volume_up'}
+            {!needsTapToPlay && (
+              <span className="inline-flex items-center gap-1 rounded-full bg-white/10 backdrop-blur-md border border-white/20 px-gutter-md py-gutter-xs font-label text-label-sm text-amber-100">
+                <span className="material-symbols-outlined text-label-lg text-amber-300" aria-hidden="true">
+                  volume_up
+                </span>
+                <span>Suara Aktif</span>
               </span>
-              <span>{isMuted ? 'Nyalakan Suara' : 'Suara Aktif'}</span>
-            </motion.button>
+            )}
           </div>
 
-          {/* Center Tap-to-Play fallback if device completely blocked autoplay */}
-          {isPaused && !videoEnded && (
-            <button
-              type="button"
-              onClick={handleTapVideoSurface}
-              className="relative z-10 my-auto inline-flex flex-col items-center gap-gutter-sm rounded-2xl bg-black/65 backdrop-blur-md border border-amber-300/40 px-gutter-xl py-gutter-lg text-white"
+          {/* 1-Tap Gate when mobile browser requires user gesture to play unmuted audio */}
+          {needsTapToPlay && !videoEnded && (
+            <motion.div
+              initial={{ opacity: 0, scale: 0.92 }}
+              animate={{ opacity: 1, scale: 1 }}
+              transition={{ duration: 0.35 }}
+              className="relative z-20 my-auto px-page-margin w-full max-w-sm flex flex-col items-center text-center gap-gutter-md"
             >
-              <span
-                className="material-symbols-outlined text-display-lg text-amber-300"
-                style={{ fontVariationSettings: "'FILL' 1" }}
+              <motion.div
+                animate={{ scale: [1, 1.08, 1] }}
+                transition={{ duration: 1.6, repeat: Infinity, ease: 'easeInOut' }}
+                className="w-20 h-20 rounded-full bg-gradient-to-br from-amber-300 to-amber-500 text-stone-950 flex items-center justify-center shadow-2xl"
               >
-                play_circle
-              </span>
-              <span className="font-label text-label-lg">Ketuk untuk Putar Kembang Api 2027</span>
-            </button>
+                <span
+                  className="material-symbols-outlined text-display-lg"
+                  style={{ fontVariationSettings: "'FILL' 1" }}
+                  aria-hidden="true"
+                >
+                  play_arrow
+                </span>
+              </motion.div>
+
+              <div className="rounded-xl bg-black/70 backdrop-blur-md border border-amber-300/35 px-gutter-xl py-gutter-lg flex flex-col items-center gap-gutter-xs shadow-2xl">
+                <span className="font-mono text-mono-sm text-amber-300">
+                  00:00 WIB • Gerbang Terbuka
+                </span>
+                <h2 className="font-headline text-headline-md text-white text-balance">
+                  Kejutan Tahun Baru 2027 Siap!
+                </h2>
+                <p className="font-body text-body-md text-amber-100/90">
+                  Ketuk layar di mana saja untuk memutar kembang api dengan suara penuh.
+                </p>
+              </div>
+            </motion.div>
           )}
 
           {/* Bottom Controls Overlay */}
-          <div className="relative z-10 w-full max-w-md px-page-margin mt-auto flex flex-col items-center gap-gutter-sm">
+          <div
+            onClick={(e) => e.stopPropagation()}
+            className="relative z-10 w-full max-w-md px-page-margin mt-auto flex flex-col items-center gap-gutter-sm"
+          >
             <AnimatePresence>
               {showContinueCta ? (
                 <motion.div
@@ -539,15 +528,17 @@ export function CountdownScreen({
                   </button>
                 </motion.div>
               ) : (
-                <motion.button
-                  initial={{ opacity: 0 }}
-                  animate={{ opacity: 0.75 }}
-                  type="button"
-                  onClick={onContinueUnlocked}
-                  className="inline-flex items-center gap-1 rounded-full bg-white/10 border border-white/15 px-gutter-md py-gutter-xs font-label text-label-sm text-white/80 hover:opacity-100"
-                >
-                  <span>Lewati ke Peta &amp; Jadwal →</span>
-                </motion.button>
+                !needsTapToPlay && (
+                  <motion.button
+                    initial={{ opacity: 0 }}
+                    animate={{ opacity: 0.75 }}
+                    type="button"
+                    onClick={onContinueUnlocked}
+                    className="inline-flex items-center gap-1 rounded-full bg-white/10 border border-white/15 px-gutter-md py-gutter-xs font-label text-label-sm text-white/80 hover:opacity-100"
+                  >
+                    <span>Lewati ke Peta &amp; Jadwal →</span>
+                  </motion.button>
+                )
               )}
             </AnimatePresence>
           </div>
