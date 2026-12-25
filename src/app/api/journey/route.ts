@@ -33,5 +33,6 @@ export async function GET() {
     doneCount,
     totalCount,
     allDone: totalCount > 0 && doneCount >= totalCount,
+    heroPhotoVersion: Date.now(),
   });
 }

@@ -76,4 +76,5 @@ export interface JourneyResponse {
   doneCount: number;
   totalCount: number;
   allDone: boolean;
+  heroPhotoVersion?: number;
 }

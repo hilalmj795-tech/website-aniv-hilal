@@ -3,6 +3,7 @@
 import { useCallback, useEffect, useState } from 'react';
 import Link from 'next/link';
 import { motion } from 'framer-motion';
+import { compressPhotoForUpload } from '@/lib/image-compress';
 import { AppSettings, EnrichedPlace } from '@/lib/types';
 
 interface AdminDataPayload {
@@ -44,6 +45,9 @@ export default function AdminPage() {
   const [wibDateInput, setWibDateInput] = useState('2026-12-31T00:00');
   const [saving, setSaving] = useState(false);
   const [feedback, setFeedback] = useState('');
+  const [hasCustomHero, setHasCustomHero] = useState(false);
+  const [uploadingHero, setUploadingHero] = useState(false);
+  const [heroPreviewVersion, setHeroPreviewVersion] = useState(() => Date.now());
 
   const loadAdminData = useCallback(async () => {
     const res = await fetch('/api/admin/data', { cache: 'no-store' });
@@ -59,6 +63,13 @@ export default function AdminPage() {
     setPlaces(data.places);
     setTotalPhotos(data.totalPhotos);
     setWibDateInput(toWibInputString(data.settings.unlockAtIso));
+
+    const heroRes = await fetch('/api/admin/celebration-hero', { cache: 'no-store' });
+    if (heroRes.ok) {
+      const heroData = (await heroRes.json()) as { hasCustom?: boolean };
+      setHasCustomHero(Boolean(heroData.hasCustom));
+      setHeroPreviewVersion(Date.now());
+    }
   }, []);
 
   useEffect(() => {
@@ -194,6 +205,49 @@ export default function AdminPage() {
       p.order = i + 1;
     });
     setPlaces(copy);
+  }
+
+  async function handleUploadHeroPhoto(fileList: FileList | null) {
+    const file = fileList?.[0];
+    if (!file) return;
+    setUploadingHero(true);
+    setFeedback('');
+    try {
+      const { imageBlob } = await compressPhotoForUpload(file);
+      const formData = new FormData();
+      formData.append('image', imageBlob, 'celebration-hero.jpg');
+      const res = await fetch('/api/admin/celebration-hero', {
+        method: 'POST',
+        body: formData,
+      });
+      const data = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        throw new Error(data.error || 'Gagal mengganti foto sampul.');
+      }
+      setHasCustomHero(true);
+      setHeroPreviewVersion(Date.now());
+      setFeedback('Foto sampul layar ucapan berhasil diganti!');
+    } catch (err) {
+      setFeedback(err instanceof Error ? err.message : 'Gagal mengunggah foto.');
+    } finally {
+      setUploadingHero(false);
+    }
+  }
+
+  async function handleResetHeroPhoto() {
+    setUploadingHero(true);
+    setFeedback('');
+    try {
+      const res = await fetch('/api/admin/celebration-hero', { method: 'DELETE' });
+      if (!res.ok) throw new Error('Gagal mengembalikan foto bawaan.');
+      setHasCustomHero(false);
+      setHeroPreviewVersion(Date.now());
+      setFeedback('Foto sampul layar ucapan dikembalikan ke foto bawaan.');
+    } catch (err) {
+      setFeedback(err instanceof Error ? err.message : 'Gagal mereset foto.');
+    } finally {
+      setUploadingHero(false);
+    }
   }
 
   if (authenticated === null) {
@@ -500,6 +554,71 @@ export default function AdminPage() {
                 className="rounded-sm bg-surface-container-low border border-outline-variant px-gutter-md py-gutter-sm font-body text-body-md"
               />
             </label>
+          </div>
+        </section>
+      )}
+
+      {/* Celebration Hero Photo Uploader */}
+      {settings && (
+        <section className="rounded-md bg-surface-container-lowest border border-outline-variant p-gutter-lg flex flex-col gap-gutter-md">
+          <div className="flex flex-wrap items-center justify-between gap-gutter-sm">
+            <div>
+              <h2 className="font-headline text-headline-md text-on-surface">
+                Foto Sampul Layar Ucapan (Happy Anniversary!)
+              </h2>
+              <p className="font-body text-label-sm text-on-surface-variant">
+                Ganti foto di atas tulisan &ldquo;Halaman Ucapan Spesial&rdquo;. Mendukung JPG, PNG, WebP, dan HEIC iPhone.
+              </p>
+            </div>
+            <span
+              className={`inline-flex items-center rounded-full px-gutter-md py-gutter-xs font-label text-label-sm ${
+                hasCustomHero
+                  ? 'bg-success-container text-on-success-container'
+                  : 'bg-surface-container text-on-surface-variant'
+              }`}
+            >
+              {hasCustomHero ? 'Foto Kustom Aktif' : 'Foto Bawaan (Buket Mawar)'}
+            </span>
+          </div>
+
+          <div className="flex flex-col sm:flex-row items-start sm:items-center gap-gutter-md">
+            <img
+              src={`/api/celebration-hero?v=${heroPreviewVersion}`}
+              alt="Preview foto sampul ucapan Happy Anniversary"
+              className="w-full sm:w-56 h-36 object-cover rounded-md border border-outline-variant bg-surface-container"
+            />
+            <div className="flex flex-wrap items-center gap-gutter-sm">
+              <label className="inline-flex items-center gap-gutter-xs rounded-full bg-primary text-on-primary px-gutter-lg py-gutter-sm font-label text-label-sm cursor-pointer hover:bg-primary-container">
+                <span className="material-symbols-outlined text-label-lg" aria-hidden="true">
+                  add_a_photo
+                </span>
+                <span>{uploadingHero ? 'Mengunggah...' : 'Pilih & Ganti Foto'}</span>
+                <input
+                  type="file"
+                  accept="image/*,.heic,.heif"
+                  disabled={uploadingHero}
+                  className="hidden"
+                  onChange={(e) => {
+                    handleUploadHeroPhoto(e.target.files);
+                    e.target.value = '';
+                  }}
+                />
+              </label>
+
+              {hasCustomHero && (
+                <button
+                  type="button"
+                  disabled={uploadingHero}
+                  onClick={handleResetHeroPhoto}
+                  className="inline-flex items-center gap-gutter-xs rounded-full bg-error-container text-on-error-container px-gutter-lg py-gutter-sm font-label text-label-sm hover:opacity-90 disabled:opacity-50"
+                >
+                  <span className="material-symbols-outlined text-label-lg" aria-hidden="true">
+                    restart_alt
+                  </span>
+                  <span>Kembalikan ke Foto Bawaan</span>
+                </button>
+              )}
+            </div>
           </div>
         </section>
       )}

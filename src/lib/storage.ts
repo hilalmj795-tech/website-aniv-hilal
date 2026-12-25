@@ -3,6 +3,7 @@ import path from 'path';
 import { getStorageBucket, getSupabaseAdmin, isSupabaseConfigured } from './supabase';
 
 export const LOCAL_UPLOADS_DIR = path.join(process.cwd(), 'data', 'uploads');
+export const CELEBRATION_HERO_FILENAME = 'site-celebration-hero.jpg';
 
 function ensureLocalUploadsDir() {
   if (!fs.existsSync(LOCAL_UPLOADS_DIR)) {

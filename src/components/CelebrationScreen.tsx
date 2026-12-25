@@ -11,7 +11,7 @@ interface CelebrationScreenProps {
 }
 
 export function CelebrationScreen({ journey, onBackToMap }: CelebrationScreenProps) {
-  const { settings, places, allDone } = journey;
+  const { settings, places, allDone, heroPhotoVersion } = journey;
 
   const allPhotos = useMemo(() => {
     const items: Array<{
@@ -203,9 +203,9 @@ export function CelebrationScreen({ journey, onBackToMap }: CelebrationScreenPro
             initial={{ scale: 1.07 }}
             animate={{ scale: 1 }}
             transition={{ duration: 0.9, ease: [0.2, 0, 0, 1] }}
-            src="/images/anniversary-hero.png"
-            alt="Buket mawar terakota hangat dan kartu ucapan anniversary"
-            className="w-full h-56 object-cover"
+            src={`/api/celebration-hero?v=${heroPhotoVersion ?? 1}`}
+            alt="Foto sampul ucapan Happy Anniversary!"
+            className="w-full h-64 sm:h-72 object-cover"
           />
 
           {/* Floating Hearts */}
