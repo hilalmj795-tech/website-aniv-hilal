@@ -181,12 +181,16 @@ export function PwaManager() {
                 </li>
               </ol>
 
+              <p className="rounded-sm bg-secondary-container/45 px-gutter-md py-gutter-xs font-label text-label-sm text-on-secondary-container">
+                Di iPhone, pemasangan dilakukan lewat menu Safari di bawah (bukan tombol unduh otomatis).
+              </p>
+
               <button
                 type="button"
                 onClick={() => setShowIosGuide(false)}
                 className="w-full rounded-full bg-primary text-on-primary py-gutter-md font-label text-label-lg hover:bg-primary-container"
               >
-                Mengerti
+                Tutup Petunjuk
               </button>
             </motion.div>
           </motion.div>

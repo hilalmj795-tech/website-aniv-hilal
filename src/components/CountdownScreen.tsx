@@ -1,6 +1,7 @@
 'use client';
 
-import { useEffect, useMemo, useRef, useState } from 'react';
+import { useCallback, useEffect, useMemo, useRef, useState } from 'react';
+import confetti from 'canvas-confetti';
 import { AnimatePresence, motion } from 'framer-motion';
 
 interface CountdownScreenProps {
@@ -50,6 +51,9 @@ export function CountdownScreen({
 }: CountdownScreenProps) {
   const clockOffsetRef = useRef<number>(serverNowMs - Date.now());
   const reachedZeroRef = useRef<boolean>(false);
+  const fireworksTimersRef = useRef<Array<ReturnType<typeof setTimeout>>>([]);
+  const hasPlayedInitialBurstRef = useRef<boolean>(false);
+  const [burstKey, setBurstKey] = useState(0);
 
   useEffect(() => {
     clockOffsetRef.current = serverNowMs - Date.now();
@@ -58,6 +62,94 @@ export function CountdownScreen({
   const [remainingMs, setRemainingMs] = useState<number>(() =>
     Math.max(0, targetMs - serverNowMs)
   );
+
+  const clearFireworkTimers = useCallback(() => {
+    fireworksTimersRef.current.forEach((t) => clearTimeout(t));
+    fireworksTimersRef.current = [];
+  }, []);
+
+  const launchNewYearFireworks = useCallback(() => {
+    clearFireworkTimers();
+    setBurstKey((k) => k + 1);
+
+    const prefersReduced =
+      typeof window !== 'undefined' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReduced) return;
+
+    const palette = [
+      '#FFD166',
+      '#F59E0B',
+      '#FF6B6B',
+      '#FEC69B',
+      '#6F3326',
+      '#344A3B',
+      '#FFFFFF',
+    ];
+
+    // Big initial New Year centerpiece explosion
+    confetti({
+      particleCount: 110,
+      spread: 110,
+      startVelocity: 48,
+      gravity: 0.9,
+      ticks: 110,
+      origin: { x: 0.5, y: 0.45 },
+      colors: palette,
+      shapes: ['circle', 'star'],
+    });
+
+    // Multi-wave aerial fireworks sequence (like midnight New Year rockets)
+    const bursts: Array<{
+      delay: number;
+      x: number;
+      y: number;
+      count: number;
+      velocity: number;
+      spread: number;
+    }> = [
+      { delay: 240, x: 0.22, y: 0.35, count: 65, velocity: 38, spread: 360 },
+      { delay: 480, x: 0.78, y: 0.3, count: 65, velocity: 38, spread: 360 },
+      { delay: 820, x: 0.5, y: 0.24, count: 90, velocity: 44, spread: 360 },
+      { delay: 1220, x: 0.28, y: 0.48, count: 60, velocity: 36, spread: 360 },
+      { delay: 1580, x: 0.72, y: 0.42, count: 60, velocity: 36, spread: 360 },
+      { delay: 2050, x: 0.5, y: 0.32, count: 95, velocity: 46, spread: 360 },
+      { delay: 2550, x: 0.2, y: 0.28, count: 55, velocity: 34, spread: 360 },
+      { delay: 2950, x: 0.8, y: 0.32, count: 55, velocity: 34, spread: 360 },
+    ];
+
+    bursts.forEach((b) => {
+      const id = setTimeout(() => {
+        confetti({
+          particleCount: b.count,
+          spread: b.spread,
+          startVelocity: b.velocity,
+          decay: 0.91,
+          gravity: 0.85,
+          ticks: 100,
+          scalar: 1.05,
+          origin: { x: b.x, y: b.y },
+          colors: palette,
+          shapes: ['circle', 'star'],
+        });
+      }, b.delay);
+      fireworksTimersRef.current.push(id);
+    });
+  }, [clearFireworkTimers]);
+
+  useEffect(() => {
+    return () => clearFireworkTimers();
+  }, [clearFireworkTimers]);
+
+  useEffect(() => {
+    if (isUnlocked && !hasPlayedInitialBurstRef.current) {
+      hasPlayedInitialBurstRef.current = true;
+      launchNewYearFireworks();
+    }
+    if (!isUnlocked) {
+      hasPlayedInitialBurstRef.current = false;
+    }
+  }, [isUnlocked, launchNewYearFireworks]);
 
   useEffect(() => {
     if (isUnlocked) {
@@ -77,7 +169,7 @@ export function CountdownScreen({
     };
 
     tick();
-    const timer = setInterval(tick, 500);
+    const timer = setInterval(tick, 400);
     return () => clearInterval(timer);
   }, [isUnlocked, targetMs, onCountdownReachZero]);
 
@@ -140,7 +232,7 @@ export function CountdownScreen({
           </span>
         </div>
         <span className="font-mono text-mono-sm text-on-surface-variant tabular-nums">
-          {formattedDateChip}
+          {isUnlocked ? '2027' : formattedDateChip}
         </span>
       </motion.header>
 
@@ -150,7 +242,7 @@ export function CountdownScreen({
             key="locked-view"
             initial={{ opacity: 0, y: 18 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 0.96, y: -14 }}
+            exit={{ opacity: 0, scale: 1.06 }}
             transition={{ duration: 0.4, ease: [0.2, 0, 0, 1] }}
             className="flex flex-col items-center text-center gap-gutter-xl my-auto py-gutter-xl"
           >
@@ -263,22 +355,60 @@ export function CountdownScreen({
         ) : (
           <motion.main
             key="unlocked-view"
-            initial={{ opacity: 0, scale: 0.94, y: 16 }}
+            initial={{ opacity: 0, scale: 0.84, y: 18 }}
             animate={{ opacity: 1, scale: 1, y: 0 }}
             exit={{ opacity: 0, y: -12 }}
-            transition={{ duration: 0.5, ease: [0.2, 0, 0, 1] }}
-            className="flex flex-col items-center text-center gap-gutter-xl my-auto py-gutter-xl"
+            transition={{ type: 'spring', stiffness: 220, damping: 18 }}
+            className="relative flex flex-col items-center text-center gap-gutter-xl my-auto py-gutter-xl"
           >
-            <div className="relative w-full rounded-lg border border-outline-variant bg-surface-container-lowest p-gutter-xl flex flex-col items-center gap-gutter-lg overflow-hidden">
+            {/* Expanding New Year Shockwave Rings */}
+            <div
+              key={burstKey}
+              className="pointer-events-none absolute inset-0 flex items-center justify-center overflow-visible"
+              aria-hidden="true"
+            >
+              <motion.div
+                initial={{ scale: 0.35, opacity: 0.75 }}
+                animate={{ scale: 2.1, opacity: 0 }}
+                transition={{ duration: 1.05, ease: 'easeOut' }}
+                className="w-44 h-44 rounded-full border-4 border-amber-400/70"
+              />
+              <motion.div
+                initial={{ scale: 0.25, opacity: 0.7 }}
+                animate={{ scale: 1.8, opacity: 0 }}
+                transition={{ duration: 0.85, delay: 0.12, ease: 'easeOut' }}
+                className="absolute w-36 h-36 rounded-full bg-gradient-to-tr from-amber-300/30 via-primary-container/25 to-secondary-container/35 blur-md"
+              />
+            </div>
+
+            <div className="relative w-full rounded-lg border border-outline-variant bg-surface-container-lowest p-gutter-xl flex flex-col items-center gap-gutter-lg overflow-hidden shadow-md">
+              {/* Shimmer sweep */}
               <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-                <div className="w-1/3 h-full bg-gradient-to-r from-transparent via-secondary-container/25 to-transparent animate-lh-sweep" />
+                <div className="w-1/3 h-full bg-gradient-to-r from-transparent via-amber-200/35 to-transparent animate-lh-sweep" />
               </div>
 
+              {/* Corner twinkling sparks */}
+              <span
+                aria-hidden="true"
+                className="material-symbols-outlined text-amber-500 text-title-lg absolute top-4 left-4 animate-lh-twinkle"
+                style={{ fontVariationSettings: "'FILL' 1" }}
+              >
+                auto_awesome
+              </span>
+              <span
+                aria-hidden="true"
+                className="material-symbols-outlined text-primary text-title-lg absolute top-4 right-4 animate-lh-twinkle"
+                style={{ fontVariationSettings: "'FILL' 1", animationDelay: '0.8s' }}
+              >
+                auto_awesome
+              </span>
+
               <motion.div
-                initial={{ scale: 0.7, rotate: -10 }}
-                animate={{ scale: 1, rotate: 0 }}
-                transition={{ type: 'spring', stiffness: 260, damping: 16 }}
-                className="w-16 h-16 rounded-full bg-secondary-container text-on-secondary-container flex items-center justify-center animate-wc-bob"
+                key={`icon-${burstKey}`}
+                initial={{ scale: 0.4, rotate: -25 }}
+                animate={{ scale: [0.4, 1.18, 1], rotate: [-25, 10, 0] }}
+                transition={{ duration: 0.55, ease: [0.2, 0, 0, 1] }}
+                className="w-16 h-16 rounded-full bg-gradient-to-br from-amber-300 to-secondary-container text-primary flex items-center justify-center shadow-sm animate-wc-bob"
               >
                 <span
                   className="material-symbols-outlined text-headline-lg"
@@ -294,30 +424,52 @@ export function CountdownScreen({
                   00:00 WIB • Gerbang Terbuka
                 </span>
                 <motion.h1
-                  initial={{ opacity: 0, y: 10 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.15, duration: 0.45 }}
+                  key={`title-${burstKey}`}
+                  initial={{ opacity: 0, scale: 0.85, y: 10 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  transition={{ delay: 0.1, type: 'spring', stiffness: 250, damping: 16 }}
                   className="font-headline text-display-lg-mobile md:text-display-lg text-primary text-balance"
                 >
-                  Happy Newyear MJ!
+                  Happy New Year 2027!
                 </motion.h1>
+                <motion.p
+                  initial={{ opacity: 0, y: 6 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ delay: 0.22, duration: 0.35 }}
+                  className="font-headline italic text-title-lg text-secondary"
+                >
+                  Happy Newyear MJ! ✨
+                </motion.p>
                 <p className="font-body text-body-md text-on-surface-variant text-pretty">
                   Waktunya tiba! Peta jejak dan jadwal perjalanan kita di Bogor untuk 1 Januari 2027 sudah bisa dibuka.
                 </p>
               </div>
 
-              <motion.button
-                type="button"
-                whileHover={{ scale: 1.02 }}
-                whileTap={{ scale: 0.96 }}
-                onClick={onContinueUnlocked}
-                className="w-full inline-flex items-center justify-center gap-gutter-sm rounded-full bg-primary text-on-primary px-gutter-xl py-gutter-md font-label text-label-lg transition-colors duration-state-change ease-state-change hover:bg-primary-container"
-              >
-                <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                  map
-                </span>
-                <span>Buka Peta &amp; Jadwal</span>
-              </motion.button>
+              <div className="w-full flex flex-col gap-gutter-sm">
+                <motion.button
+                  type="button"
+                  whileHover={{ scale: 1.02 }}
+                  whileTap={{ scale: 0.96 }}
+                  onClick={onContinueUnlocked}
+                  className="w-full inline-flex items-center justify-center gap-gutter-sm rounded-full bg-primary text-on-primary px-gutter-xl py-gutter-md font-label text-label-lg transition-colors duration-state-change ease-state-change hover:bg-primary-container"
+                >
+                  <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                    map
+                  </span>
+                  <span>Buka Peta &amp; Jadwal</span>
+                </motion.button>
+
+                <button
+                  type="button"
+                  onClick={launchNewYearFireworks}
+                  className="w-full inline-flex items-center justify-center gap-gutter-xs rounded-full bg-surface-container-low text-secondary border border-outline-variant px-gutter-lg py-gutter-xs font-label text-label-sm hover:bg-surface-container"
+                >
+                  <span className="material-symbols-outlined text-label-lg" aria-hidden="true">
+                    auto_awesome
+                  </span>
+                  <span>Ledakkan Kembang Api Lagi</span>
+                </button>
+              </div>
             </div>
           </motion.main>
         )}

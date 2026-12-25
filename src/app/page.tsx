@@ -29,45 +29,38 @@ export default function HomePage() {
     if (!res.ok) return;
     const data = (await res.json()) as JourneyResponse;
     setJourney(data);
-    setView((prev) => {
-      if (prev === 'celebration') return 'celebration';
-      return 'journey';
-    });
+    setView((prev) => (prev === 'celebration' ? 'celebration' : 'journey'));
   }, []);
 
-  const syncStatus = useCallback(async () => {
+  const syncStatus = useCallback(async (allowClockGrace = false): Promise<PublicStatusResponse | null> => {
     try {
       const res = await fetch('/api/status', { cache: 'no-store' });
-      if (!res.ok) return;
+      if (!res.ok) return null;
       const data = (await res.json()) as PublicStatusResponse;
       setStatus(data);
 
       if (!data.isUnlocked) {
+        const msLeft = data.targetMs - data.serverNowMs;
+        if (allowClockGrace && msLeft <= 2500) {
+          return data;
+        }
         setView('countdown');
-        return;
+        return data;
       }
 
-      // If transitioning from countdown -> unlocked without refresh, show "Happy Newyear MJ!"
       setView((current) => {
         if (current === 'countdown' && !sawNewYearTransition) {
           setSawNewYearTransition(true);
           return 'newyear';
         }
-        return current;
-      });
-
-      if (data.requirePin && !data.isAuthenticated) {
-        setView((current) => (current === 'newyear' ? 'newyear' : 'pin'));
-        return;
-      }
-
-      // Already unlocked & authenticated
-      setView((current) => {
         if (current === 'newyear') return 'newyear';
+        if (data.requirePin && !data.isAuthenticated) return 'pin';
         return current;
       });
+
+      return data;
     } catch {
-      // Keep current state on transient network glitch
+      return null;
     }
   }, [sawNewYearTransition]);
 
@@ -103,14 +96,20 @@ export default function HomePage() {
   }, [view, syncStatus]);
 
   async function handleCountdownReachZero() {
-    await syncStatus();
     setSawNewYearTransition(true);
     setView('newyear');
+    const latest = await syncStatus(true);
+    if (latest && !latest.isUnlocked) {
+      setTimeout(() => {
+        syncStatus(false);
+      }, 1500);
+    }
   }
 
   async function handleContinueAfterNewYear() {
-    if (!status) return;
-    if (status.requirePin && !status.isAuthenticated) {
+    const latest = (await syncStatus()) || status;
+    if (!latest || !latest.isUnlocked) return;
+    if (latest.requirePin && !latest.isAuthenticated) {
       setView('pin');
       return;
     }
