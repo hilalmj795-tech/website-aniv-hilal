@@ -45,7 +45,7 @@ export default function HomePage() {
     if (!res.ok) return;
     const data = (await res.json()) as JourneyResponse;
     setJourney(data);
-    setView((prev) => (prev === 'celebration' ? 'celebration' : 'journey'));
+    setView((prev) => (prev === 'celebration' && data.allDone ? 'celebration' : 'journey'));
   }, []);
 
   const syncStatus = useCallback(
@@ -207,13 +207,15 @@ export default function HomePage() {
           <JourneyScreen
             journey={journey}
             onRefreshJourney={loadJourney}
-            onOpenCelebration={() => setView('celebration')}
+            onOpenCelebration={() => {
+              if (journey.allDone) setView('celebration');
+            }}
             onReplayNewYear={() => setView('newyear')}
           />
         </motion.div>
       )}
 
-      {view === 'celebration' && journey && (
+      {view === 'celebration' && journey && journey.allDone && (
         <motion.div
           key="celebration-shell"
           initial={{ opacity: 0 }}

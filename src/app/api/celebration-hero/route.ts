@@ -1,6 +1,6 @@
 import { NextRequest, NextResponse } from 'next/server';
 import { isAdminAuthenticated, isMjAuthenticated } from '@/lib/auth';
-import { isServerUnlocked, readDb } from '@/lib/db';
+import { getEnrichedPlaces, isServerUnlocked, readDb } from '@/lib/db';
 import { CELEBRATION_HERO_FILENAME, readPhotoBuffer } from '@/lib/storage';
 
 export const dynamic = 'force-dynamic';
@@ -15,6 +15,14 @@ export async function GET(req: NextRequest) {
     }
     if (db.settings.requirePin && !(await isMjAuthenticated())) {
       return NextResponse.json({ error: 'Belum terautentikasi.' }, { status: 401 });
+    }
+    const places = getEnrichedPlaces(db);
+    const allDone = places.length > 0 && places.every((p) => p.status === 'done');
+    if (!allDone) {
+      return NextResponse.json(
+        { error: 'Selesaikan semua tempat perjalanan terlebih dahulu.' },
+        { status: 403 }
+      );
     }
   }
 

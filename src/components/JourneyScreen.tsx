@@ -264,20 +264,22 @@ export function JourneyScreen({
                 <span className="hidden sm:inline">Arsip Foto</span>
               </a>
             )}
-            <button
-              type="button"
-              onClick={onOpenCelebration}
-              className="inline-flex items-center gap-gutter-xs rounded-full bg-surface-container-low border border-outline-variant px-gutter-md py-gutter-xs text-primary font-label text-label-sm hover:bg-surface-container"
-            >
-              <span
-                className="material-symbols-outlined text-label-sm"
-                style={{ fontVariationSettings: "'FILL' 1" }}
-                aria-hidden="true"
+            {allDone && (
+              <button
+                type="button"
+                onClick={onOpenCelebration}
+                className="inline-flex items-center gap-gutter-xs rounded-full bg-surface-container-low border border-outline-variant px-gutter-md py-gutter-xs text-primary font-label text-label-sm hover:bg-surface-container"
               >
-                celebration
-              </span>
-              <span>Ucapan</span>
-            </button>
+                <span
+                  className="material-symbols-outlined text-label-sm"
+                  style={{ fontVariationSettings: "'FILL' 1" }}
+                  aria-hidden="true"
+                >
+                  celebration
+                </span>
+                <span>Ucapan</span>
+              </button>
+            )}
           </div>
         </div>
 
