@@ -13,8 +13,8 @@ create table if not exists public.settings (
   admin_password text not null default 'admin123',
   anniversary_title text not null default 'Happy Anniversary!',
   anniversary_date_range text not null default '1 Januari 2025 - 1 Januari 2027',
-  anniversary_message text not null default 'Terima kasih sudah menemani dua tahun yang penuh tawa, cerita, dan perjalanan kecil seperti hari ini di Bogor. Semoga setiap langkah kita di tahun 2027 dan seterusnya selalu hangat, saling menguatkan, dan penuh kenangan baru yang layak kita simpan bersama.',
-  anniversary_signature text not null default '— Dengan penuh sayang',
+  anniversary_message text not null default E'Terima kasih karena pada tanggal 01 januari 2025 tepatnya di Coffeeshop Humaira kawasan cisarua puncak, kamu sudaa pernah mau denganku. kamu menyatakan bahwa kamu mau berpacaran denganku.\naku punya banyak harapan, cita cita, dan doa yang besar untuk kita berdua.\nhal hal yang bersifat penting lainnya, kita bahas secara lebih mendalam.\nAku sayang kamu!',
+  anniversary_signature text not null default '-Iyay',
   music_enabled boolean not null default true,
   music_url text not null default '',
   updated_at timestamptz not null default now()

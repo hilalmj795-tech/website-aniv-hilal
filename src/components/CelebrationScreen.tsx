@@ -285,13 +285,13 @@ export function CelebrationScreen({ journey, onBackToMap }: CelebrationScreenPro
           >
             mail
           </span>
-          <h2 className="font-headline text-headline-md text-on-surface">Pesan Untukmu, MJ</h2>
+          <h2 className="font-headline text-headline-md text-on-surface">Pesan untuk MJ,</h2>
         </div>
         <p className="font-body text-body-lg text-on-surface text-pretty whitespace-pre-line">
           {settings.anniversaryMessage}
         </p>
         <p className="font-headline italic text-title-md text-primary text-right">
-          {settings.anniversarySignature || '— Dengan penuh sayang'}
+          {settings.anniversarySignature || '-Iyay'}
         </p>
       </motion.section>
 

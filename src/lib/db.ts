@@ -26,8 +26,8 @@ function createDefaultDb(): DatabaseSchema {
       anniversaryTitle: 'Happy Anniversary!',
       anniversaryDateRange: '1 Januari 2025 - 1 Januari 2027',
       anniversaryMessage:
-        'Terima kasih sudah menemani dua tahun yang penuh tawa, cerita, dan perjalanan kecil seperti hari ini di Bogor. Semoga setiap langkah kita di tahun 2027 dan seterusnya selalu hangat, saling menguatkan, dan penuh kenangan baru yang layak kita simpan bersama.',
-      anniversarySignature: '— Dengan penuh sayang',
+        'Terima kasih karena pada tanggal 01 januari 2025 tepatnya di Coffeeshop Humaira kawasan cisarua puncak, kamu sudaa pernah mau denganku. kamu menyatakan bahwa kamu mau berpacaran denganku.\naku punya banyak harapan, cita cita, dan doa yang besar untuk kita berdua.\nhal hal yang bersifat penting lainnya, kita bahas secara lebih mendalam.\nAku sayang kamu!',
+      anniversarySignature: '-Iyay',
       musicEnabled: true,
       musicUrl: '',
     },
