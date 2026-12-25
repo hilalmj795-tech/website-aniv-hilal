@@ -314,12 +314,12 @@ export function CountdownScreen({
 
               <div className="relative overflow-hidden">
                 <motion.img
-                  initial={{ scale: 1.06 }}
+                  initial={{ scale: 1.05 }}
                   animate={{ scale: 1 }}
                   transition={{ duration: 0.8, ease: [0.2, 0, 0, 1] }}
-                  src="/images/envelope-wax.png"
-                  alt="Amplop surat kejutan dengan segel lilin hangat untuk MJ"
-                  className="w-full h-48 object-cover"
+                  src="/images/wait-mj-hero.jpg"
+                  alt="Wait ya MJ!"
+                  className="w-full h-80 object-cover object-[50%_36%]"
                 />
                 <span
                   aria-hidden="true"

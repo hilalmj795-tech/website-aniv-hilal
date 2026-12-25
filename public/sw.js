@@ -1,5 +1,6 @@
-const CACHE_NAME = 'mj-journey-shell-v2';
+const CACHE_NAME = 'mj-journey-shell-v3';
 const STATIC_ASSETS = [
+  '/images/wait-mj-hero.jpg',
   '/images/envelope-wax.png',
   '/images/anniversary-hero.png',
   '/images/memory-sample-1.png',
