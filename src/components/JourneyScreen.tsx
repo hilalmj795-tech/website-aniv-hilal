@@ -22,6 +22,7 @@ interface JourneyScreenProps {
   journey: JourneyResponse;
   onRefreshJourney: () => Promise<void>;
   onOpenCelebration: () => void;
+  onReplayNewYear?: () => void;
 }
 
 function getStatusStyle(status: EnrichedPlace['status']) {
@@ -47,6 +48,7 @@ export function JourneyScreen({
   journey,
   onRefreshJourney,
   onOpenCelebration,
+  onReplayNewYear,
 }: JourneyScreenProps) {
   const { places, doneCount, totalCount, allDone, settings } = journey;
 
@@ -239,6 +241,19 @@ export function JourneyScreen({
           </div>
 
           <div className="flex items-center gap-gutter-xs shrink-0">
+            {onReplayNewYear && (
+              <button
+                type="button"
+                onClick={onReplayNewYear}
+                title="Putar video kembang api 2027"
+                className="inline-flex items-center gap-gutter-xs rounded-full bg-surface-container-low border border-outline-variant px-gutter-md py-gutter-xs text-secondary font-label text-label-sm hover:bg-surface-container"
+              >
+                <span className="material-symbols-outlined text-label-sm" aria-hidden="true">
+                  auto_awesome
+                </span>
+                <span className="hidden sm:inline">2027</span>
+              </button>
+            )}
             {totalPhotosCount > 0 && (
               <a
                 href="/api/photos/archive"

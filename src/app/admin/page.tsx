@@ -141,8 +141,12 @@ export default function AdminPage() {
       body: JSON.stringify({ action: 'reset-progress' }),
     });
     if (res.ok) {
+      await fetch('/api/auth/pin', { method: 'DELETE' }).catch(() => {});
+      try {
+        sessionStorage.removeItem('mj_newyear_seen_v1');
+      } catch {}
       await loadAdminData();
-      setFeedback('Progres perjalanan berhasil direset ke awal.');
+      setFeedback('Progres & sesi tes MJ di perangkat ini berhasil direset ke awal.');
     }
   }
 

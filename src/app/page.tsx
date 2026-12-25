@@ -10,6 +10,22 @@ import { JourneyResponse, PublicStatusResponse } from '@/lib/types';
 
 type ActiveView = 'loading' | 'countdown' | 'newyear' | 'pin' | 'journey' | 'celebration';
 
+const NEWYEAR_SEEN_KEY = 'mj_newyear_seen_v1';
+
+function hasSeenNewYearInSession(): boolean {
+  try {
+    return sessionStorage.getItem(NEWYEAR_SEEN_KEY) === '1';
+  } catch {
+    return false;
+  }
+}
+
+function markNewYearSeenInSession() {
+  try {
+    sessionStorage.setItem(NEWYEAR_SEEN_KEY, '1');
+  } catch {}
+}
+
 export default function HomePage() {
   const [status, setStatus] = useState<PublicStatusResponse | null>(null);
   const [journey, setJourney] = useState<JourneyResponse | null>(null);
@@ -32,39 +48,42 @@ export default function HomePage() {
     setView((prev) => (prev === 'celebration' ? 'celebration' : 'journey'));
   }, []);
 
-  const syncStatus = useCallback(async (allowClockGrace = false): Promise<PublicStatusResponse | null> => {
-    try {
-      const res = await fetch('/api/status', { cache: 'no-store' });
-      if (!res.ok) return null;
-      const data = (await res.json()) as PublicStatusResponse;
-      setStatus(data);
+  const syncStatus = useCallback(
+    async (allowClockGrace = false): Promise<PublicStatusResponse | null> => {
+      try {
+        const res = await fetch('/api/status', { cache: 'no-store' });
+        if (!res.ok) return null;
+        const data = (await res.json()) as PublicStatusResponse;
+        setStatus(data);
 
-      if (!data.isUnlocked) {
-        const msLeft = data.targetMs - data.serverNowMs;
-        if (allowClockGrace && msLeft <= 2500) {
+        if (!data.isUnlocked) {
+          const msLeft = data.targetMs - data.serverNowMs;
+          if (allowClockGrace && msLeft <= 2500) {
+            return data;
+          }
+          setView('countdown');
           return data;
         }
-        setView('countdown');
+
+        setView((current) => {
+          if (current === 'countdown' && !sawNewYearTransition) {
+            setSawNewYearTransition(true);
+            return 'newyear';
+          }
+          if (current === 'newyear') return 'newyear';
+          if (data.requirePin && !data.isAuthenticated) return 'pin';
+          return current;
+        });
+
         return data;
+      } catch {
+        return null;
       }
+    },
+    [sawNewYearTransition]
+  );
 
-      setView((current) => {
-        if (current === 'countdown' && !sawNewYearTransition) {
-          setSawNewYearTransition(true);
-          return 'newyear';
-        }
-        if (current === 'newyear') return 'newyear';
-        if (data.requirePin && !data.isAuthenticated) return 'pin';
-        return current;
-      });
-
-      return data;
-    } catch {
-      return null;
-    }
-  }, [sawNewYearTransition]);
-
-  // Initial load
+  // Initial load: always show New Year 2027 fireworks video on fresh app open once unlocked
   useEffect(() => {
     let mounted = true;
     (async () => {
@@ -75,11 +94,21 @@ export default function HomePage() {
 
       if (!data.isUnlocked) {
         setView('countdown');
-      } else if (data.requirePin && !data.isAuthenticated) {
-        setView('newyear');
-      } else {
-        await loadJourney();
+        return;
       }
+
+      if (!hasSeenNewYearInSession()) {
+        setSawNewYearTransition(true);
+        setView('newyear');
+        return;
+      }
+
+      if (data.requirePin && !data.isAuthenticated) {
+        setView('pin');
+        return;
+      }
+
+      await loadJourney();
     })();
     return () => {
       mounted = false;
@@ -91,7 +120,7 @@ export default function HomePage() {
     if (view !== 'countdown') return;
     const interval = setInterval(() => {
       syncStatus();
-    }, 8000);
+    }, 3000);
     return () => clearInterval(interval);
   }, [view, syncStatus]);
 
@@ -107,6 +136,7 @@ export default function HomePage() {
   }
 
   async function handleContinueAfterNewYear() {
+    markNewYearSeenInSession();
     const latest = (await syncStatus()) || status;
     if (!latest || !latest.isUnlocked) return;
     if (latest.requirePin && !latest.isAuthenticated) {
@@ -117,6 +147,7 @@ export default function HomePage() {
   }
 
   async function handlePinSuccess() {
+    markNewYearSeenInSession();
     await syncStatus();
     await loadJourney();
   }
@@ -177,6 +208,7 @@ export default function HomePage() {
             journey={journey}
             onRefreshJourney={loadJourney}
             onOpenCelebration={() => setView('celebration')}
+            onReplayNewYear={() => setView('newyear')}
           />
         </motion.div>
       )}
