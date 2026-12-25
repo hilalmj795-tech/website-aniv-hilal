@@ -1,4 +1,4 @@
-const CACHE_NAME = 'mj-journey-shell-v1';
+const CACHE_NAME = 'mj-journey-shell-v2';
 const STATIC_ASSETS = [
   '/images/envelope-wax.png',
   '/images/anniversary-hero.png',
@@ -36,11 +36,14 @@ self.addEventListener('fetch', (event) => {
   const { request } = event;
   if (request.method !== 'GET') return;
 
+  // Never intercept Range requests (critical for iOS Safari MP4 video playback)
+  if (request.headers.has('range')) return;
+
   const url = new URL(request.url);
   if (url.origin !== self.location.origin) return;
 
-  // Never cache API calls (server time, lock state, PIN auth, Supabase photos)
-  if (url.pathname.startsWith('/api/')) return;
+  // Never cache API calls or streaming video files
+  if (url.pathname.startsWith('/api/') || url.pathname.startsWith('/videos/')) return;
 
   if (
     url.pathname.startsWith('/images/') ||

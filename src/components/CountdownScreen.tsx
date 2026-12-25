@@ -51,9 +51,13 @@ export function CountdownScreen({
 }: CountdownScreenProps) {
   const clockOffsetRef = useRef<number>(serverNowMs - Date.now());
   const reachedZeroRef = useRef<boolean>(false);
-  const fireworksTimersRef = useRef<Array<ReturnType<typeof setTimeout>>>([]);
-  const hasPlayedInitialBurstRef = useRef<boolean>(false);
-  const [burstKey, setBurstKey] = useState(0);
+  const videoRef = useRef<HTMLVideoElement | null>(null);
+  const firedFinaleConfettiRef = useRef<boolean>(false);
+
+  const [isMuted, setIsMuted] = useState<boolean>(true);
+  const [isPaused, setIsPaused] = useState<boolean>(false);
+  const [showContinueCta, setShowContinueCta] = useState<boolean>(false);
+  const [videoEnded, setVideoEnded] = useState<boolean>(false);
 
   useEffect(() => {
     clockOffsetRef.current = serverNowMs - Date.now();
@@ -63,93 +67,62 @@ export function CountdownScreen({
     Math.max(0, targetMs - serverNowMs)
   );
 
-  const clearFireworkTimers = useCallback(() => {
-    fireworksTimersRef.current.forEach((t) => clearTimeout(t));
-    fireworksTimersRef.current = [];
-  }, []);
-
-  const launchNewYearFireworks = useCallback(() => {
-    clearFireworkTimers();
-    setBurstKey((k) => k + 1);
-
+  const launchFinaleConfetti = useCallback(() => {
     const prefersReduced =
       typeof window !== 'undefined' &&
       window.matchMedia('(prefers-reduced-motion: reduce)').matches;
     if (prefersReduced) return;
 
-    const palette = [
-      '#FFD166',
-      '#F59E0B',
-      '#FF6B6B',
-      '#FEC69B',
-      '#6F3326',
-      '#344A3B',
-      '#FFFFFF',
-    ];
-
-    // Big initial New Year centerpiece explosion
+    const goldPalette = ['#FFD166', '#F59E0B', '#FEC69B', '#FFFFFF', '#FF6B6B'];
     confetti({
-      particleCount: 110,
-      spread: 110,
-      startVelocity: 48,
-      gravity: 0.9,
-      ticks: 110,
-      origin: { x: 0.5, y: 0.45 },
-      colors: palette,
+      particleCount: 80,
+      spread: 100,
+      startVelocity: 42,
+      origin: { x: 0.5, y: 0.52 },
+      colors: goldPalette,
       shapes: ['circle', 'star'],
     });
+  }, []);
 
-    // Multi-wave aerial fireworks sequence (like midnight New Year rockets)
-    const bursts: Array<{
-      delay: number;
-      x: number;
-      y: number;
-      count: number;
-      velocity: number;
-      spread: number;
-    }> = [
-      { delay: 240, x: 0.22, y: 0.35, count: 65, velocity: 38, spread: 360 },
-      { delay: 480, x: 0.78, y: 0.3, count: 65, velocity: 38, spread: 360 },
-      { delay: 820, x: 0.5, y: 0.24, count: 90, velocity: 44, spread: 360 },
-      { delay: 1220, x: 0.28, y: 0.48, count: 60, velocity: 36, spread: 360 },
-      { delay: 1580, x: 0.72, y: 0.42, count: 60, velocity: 36, spread: 360 },
-      { delay: 2050, x: 0.5, y: 0.32, count: 95, velocity: 46, spread: 360 },
-      { delay: 2550, x: 0.2, y: 0.28, count: 55, velocity: 34, spread: 360 },
-      { delay: 2950, x: 0.8, y: 0.32, count: 55, velocity: 34, spread: 360 },
-    ];
-
-    bursts.forEach((b) => {
-      const id = setTimeout(() => {
-        confetti({
-          particleCount: b.count,
-          spread: b.spread,
-          startVelocity: b.velocity,
-          decay: 0.91,
-          gravity: 0.85,
-          ticks: 100,
-          scalar: 1.05,
-          origin: { x: b.x, y: b.y },
-          colors: palette,
-          shapes: ['circle', 'star'],
-        });
-      }, b.delay);
-      fireworksTimersRef.current.push(id);
-    });
-  }, [clearFireworkTimers]);
-
+  // Attempt playback when unlocked (try unmuted first, fallback smoothly to muted autoplay for iOS/Chrome)
   useEffect(() => {
-    return () => clearFireworkTimers();
-  }, [clearFireworkTimers]);
-
-  useEffect(() => {
-    if (isUnlocked && !hasPlayedInitialBurstRef.current) {
-      hasPlayedInitialBurstRef.current = true;
-      launchNewYearFireworks();
-    }
     if (!isUnlocked) {
-      hasPlayedInitialBurstRef.current = false;
+      setShowContinueCta(false);
+      setVideoEnded(false);
+      firedFinaleConfettiRef.current = false;
+      return;
     }
-  }, [isUnlocked, launchNewYearFireworks]);
+
+    const fallbackTimer = setTimeout(() => {
+      setShowContinueCta(true);
+    }, 6800);
+
+    const video = videoRef.current;
+    if (!video) return () => clearTimeout(fallbackTimer);
+
+    const startPlayback = async () => {
+      try {
+        video.muted = false;
+        await video.play();
+        setIsMuted(false);
+        setIsPaused(false);
+      } catch {
+        // Browser blocked unmuted autoplay without user tap -> start muted automatically
+        try {
+          video.muted = true;
+          await video.play();
+          setIsMuted(true);
+          setIsPaused(false);
+        } catch {
+          setIsPaused(true);
+          setShowContinueCta(true);
+        }
+      }
+    };
+
+    startPlayback();
+    return () => clearTimeout(fallbackTimer);
+  }, [isUnlocked]);
 
   useEffect(() => {
     if (isUnlocked) {
@@ -172,6 +145,83 @@ export function CountdownScreen({
     const timer = setInterval(tick, 400);
     return () => clearInterval(timer);
   }, [isUnlocked, targetMs, onCountdownReachZero]);
+
+  function handleVideoTimeUpdate() {
+    const video = videoRef.current;
+    if (!video) return;
+    // "HAPPY NEW YEAR 2027" text illuminates around ~6.8s in the video
+    if (video.currentTime >= 6.8) {
+      setShowContinueCta(true);
+      if (!firedFinaleConfettiRef.current) {
+        firedFinaleConfettiRef.current = true;
+        launchFinaleConfetti();
+      }
+    }
+  }
+
+  function handleVideoEnded() {
+    setVideoEnded(true);
+    setShowContinueCta(true);
+    if (!firedFinaleConfettiRef.current) {
+      firedFinaleConfettiRef.current = true;
+      launchFinaleConfetti();
+    }
+  }
+
+  async function handleToggleSound() {
+    const video = videoRef.current;
+    if (!video) return;
+    const nextMuted = !isMuted;
+    video.muted = nextMuted;
+    setIsMuted(nextMuted);
+    if (video.paused) {
+      try {
+        await video.play();
+        setIsPaused(false);
+      } catch {}
+    }
+  }
+
+  async function handleTapVideoSurface() {
+    const video = videoRef.current;
+    if (!video) return;
+    if (video.paused) {
+      try {
+        video.muted = false;
+        await video.play();
+        setIsMuted(false);
+        setIsPaused(false);
+      } catch {
+        video.muted = true;
+        await video.play().catch(() => {});
+        setIsPaused(false);
+      }
+      return;
+    }
+    if (isMuted) {
+      video.muted = false;
+      setIsMuted(false);
+    }
+  }
+
+  async function handleReplayVideo() {
+    const video = videoRef.current;
+    if (!video) return;
+    firedFinaleConfettiRef.current = false;
+    setVideoEnded(false);
+    video.currentTime = 0;
+    try {
+      video.muted = false;
+      await video.play();
+      setIsMuted(false);
+      setIsPaused(false);
+    } catch {
+      video.muted = true;
+      await video.play().catch(() => {});
+      setIsMuted(true);
+      setIsPaused(false);
+    }
+  }
 
   const parts = useMemo(() => {
     const totalSec = Math.floor(remainingMs / 1000);
@@ -201,48 +251,53 @@ export function CountdownScreen({
   }, [unlockAtIso]);
 
   return (
-    <div className="relative min-h-screen flex flex-col justify-between px-page-margin py-gutter-xl max-w-md mx-auto overflow-hidden">
-      {/* Subtle floating ambient warm orbs */}
-      <div className="pointer-events-none fixed inset-0 overflow-hidden -z-10" aria-hidden="true">
+    <AnimatePresence mode="wait">
+      {!isUnlocked ? (
         <motion.div
-          animate={{ y: [0, -14, 0], x: [0, 8, 0] }}
-          transition={{ duration: 8, repeat: Infinity, ease: 'easeInOut' }}
-          className="absolute -top-16 -right-12 w-56 h-56 rounded-full bg-secondary-container/35 blur-3xl"
-        />
-        <motion.div
-          animate={{ y: [0, 14, 0], x: [0, -10, 0] }}
-          transition={{ duration: 10, repeat: Infinity, ease: 'easeInOut' }}
-          className="absolute bottom-8 -left-16 w-64 h-64 rounded-full bg-primary-container/15 blur-3xl"
-        />
-      </div>
+          key="locked-shell"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.45 }}
+          className="relative min-h-screen flex flex-col justify-between px-page-margin py-gutter-xl max-w-md mx-auto overflow-hidden"
+        >
+          {/* Subtle floating ambient warm orbs */}
+          <div className="pointer-events-none fixed inset-0 overflow-hidden -z-10" aria-hidden="true">
+            <motion.div
+              animate={{ y: [0, -14, 0], x: [0, 8, 0] }}
+              transition={{ duration: 8, repeat: Infinity, ease: 'easeInOut' }}
+              className="absolute -top-16 -right-12 w-56 h-56 rounded-full bg-secondary-container/35 blur-3xl"
+            />
+            <motion.div
+              animate={{ y: [0, 14, 0], x: [0, -10, 0] }}
+              transition={{ duration: 10, repeat: Infinity, ease: 'easeInOut' }}
+              className="absolute bottom-8 -left-16 w-64 h-64 rounded-full bg-primary-container/15 blur-3xl"
+            />
+          </div>
 
-      {/* Top Lock Status */}
-      <motion.header
-        initial={{ opacity: 0, y: -12 }}
-        animate={{ opacity: 1, y: 0 }}
-        transition={{ duration: 0.45, ease: [0.2, 0, 0, 1] }}
-        className="flex items-center justify-between gap-gutter-sm"
-      >
-        <div className="inline-flex items-center gap-gutter-xs rounded-full bg-surface-container px-gutter-md py-gutter-xs border border-outline-variant">
-          <span className="material-symbols-outlined text-label-sm text-primary" aria-hidden="true">
-            {isUnlocked ? 'lock_open' : 'lock'}
-          </span>
-          <span className="font-label text-label-sm text-on-surface-variant">
-            {isUnlocked ? 'Terbuka • WIB (UTC+7)' : 'Terkunci • WIB (UTC+7)'}
-          </span>
-        </div>
-        <span className="font-mono text-mono-sm text-on-surface-variant tabular-nums">
-          {isUnlocked ? '2027' : formattedDateChip}
-        </span>
-      </motion.header>
+          {/* Top Lock Status */}
+          <motion.header
+            initial={{ opacity: 0, y: -12 }}
+            animate={{ opacity: 1, y: 0 }}
+            transition={{ duration: 0.45, ease: [0.2, 0, 0, 1] }}
+            className="flex items-center justify-between gap-gutter-sm"
+          >
+            <div className="inline-flex items-center gap-gutter-xs rounded-full bg-surface-container px-gutter-md py-gutter-xs border border-outline-variant">
+              <span className="material-symbols-outlined text-label-sm text-primary" aria-hidden="true">
+                lock
+              </span>
+              <span className="font-label text-label-sm text-on-surface-variant">
+                Terkunci • WIB (UTC+7)
+              </span>
+            </div>
+            <span className="font-mono text-mono-sm text-on-surface-variant tabular-nums">
+              {formattedDateChip}
+            </span>
+          </motion.header>
 
-      <AnimatePresence mode="wait">
-        {!isUnlocked ? (
           <motion.main
-            key="locked-view"
             initial={{ opacity: 0, y: 18 }}
             animate={{ opacity: 1, y: 0 }}
-            exit={{ opacity: 0, scale: 1.06 }}
             transition={{ duration: 0.4, ease: [0.2, 0, 0, 1] }}
             className="flex flex-col items-center text-center gap-gutter-xl my-auto py-gutter-xl"
           >
@@ -266,7 +321,6 @@ export function CountdownScreen({
                   alt="Amplop surat kejutan dengan segel lilin hangat untuk MJ"
                   className="w-full h-48 object-cover"
                 />
-                {/* Twinkle sparkles */}
                 <span
                   aria-hidden="true"
                   className="material-symbols-outlined text-secondary-container text-title-md absolute top-3 right-3 animate-lh-twinkle drop-shadow"
@@ -352,134 +406,153 @@ export function CountdownScreen({
               Terbuka otomatis pada {formatWibTarget(unlockAtIso)}
             </p>
           </motion.main>
-        ) : (
-          <motion.main
-            key="unlocked-view"
-            initial={{ opacity: 0, scale: 0.84, y: 18 }}
-            animate={{ opacity: 1, scale: 1, y: 0 }}
-            exit={{ opacity: 0, y: -12 }}
-            transition={{ type: 'spring', stiffness: 220, damping: 18 }}
-            className="relative flex flex-col items-center text-center gap-gutter-xl my-auto py-gutter-xl"
-          >
-            {/* Expanding New Year Shockwave Rings */}
-            <div
-              key={burstKey}
-              className="pointer-events-none absolute inset-0 flex items-center justify-center overflow-visible"
-              aria-hidden="true"
-            >
-              <motion.div
-                initial={{ scale: 0.35, opacity: 0.75 }}
-                animate={{ scale: 2.1, opacity: 0 }}
-                transition={{ duration: 1.05, ease: 'easeOut' }}
-                className="w-44 h-44 rounded-full border-4 border-amber-400/70"
-              />
-              <motion.div
-                initial={{ scale: 0.25, opacity: 0.7 }}
-                animate={{ scale: 1.8, opacity: 0 }}
-                transition={{ duration: 0.85, delay: 0.12, ease: 'easeOut' }}
-                className="absolute w-36 h-36 rounded-full bg-gradient-to-tr from-amber-300/30 via-primary-container/25 to-secondary-container/35 blur-md"
-              />
-            </div>
 
-            <div className="relative w-full rounded-lg border border-outline-variant bg-surface-container-lowest p-gutter-xl flex flex-col items-center gap-gutter-lg overflow-hidden shadow-md">
-              {/* Shimmer sweep */}
-              <div className="pointer-events-none absolute inset-0 overflow-hidden" aria-hidden="true">
-                <div className="w-1/3 h-full bg-gradient-to-r from-transparent via-amber-200/35 to-transparent animate-lh-sweep" />
-              </div>
+          <footer className="flex items-center justify-center pt-gutter-md border-t border-outline-variant/60">
+            <span className="font-label text-label-sm text-on-surface-variant/80">
+              Waktu disinkronkan langsung dengan server
+            </span>
+          </footer>
+        </motion.div>
+      ) : (
+        <motion.div
+          key="newyear-video-shell"
+          initial={{ opacity: 0 }}
+          animate={{ opacity: 1 }}
+          exit={{ opacity: 0 }}
+          transition={{ duration: 0.5 }}
+          className="fixed inset-0 z-[950] bg-black text-white flex flex-col items-center justify-between overflow-hidden"
+          style={{
+            paddingTop: 'max(16px, env(safe-area-inset-top))',
+            paddingBottom: 'max(20px, env(safe-area-inset-bottom))',
+          }}
+        >
+          {/* Full-screen Fireworks Video */}
+          <video
+            ref={videoRef}
+            src="/videos/happy-new-year-2027.mp4"
+            playsInline
+            autoPlay
+            muted={isMuted}
+            preload="auto"
+            onClick={handleTapVideoSurface}
+            onTimeUpdate={handleVideoTimeUpdate}
+            onEnded={handleVideoEnded}
+            className="absolute inset-0 w-full h-full object-contain md:object-contain bg-black cursor-pointer"
+          />
 
-              {/* Corner twinkling sparks */}
+          {/* Subtle top & bottom dark gradient scrims for legibility */}
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 top-0 h-28 bg-gradient-to-b from-black/70 to-transparent"
+          />
+          <div
+            aria-hidden="true"
+            className="pointer-events-none absolute inset-x-0 bottom-0 h-56 bg-gradient-to-t from-black/85 via-black/45 to-transparent"
+          />
+
+          {/* Top Bar: New Year Badge + Sound Toggle */}
+          <div className="relative z-10 w-full max-w-md px-page-margin flex items-center justify-between gap-gutter-sm">
+            <span className="inline-flex items-center gap-gutter-xs rounded-full bg-white/15 backdrop-blur-md border border-amber-300/35 px-gutter-md py-gutter-xs font-mono text-label-sm text-amber-200">
               <span
+                className="material-symbols-outlined text-label-lg text-amber-300"
+                style={{ fontVariationSettings: "'FILL' 1" }}
                 aria-hidden="true"
-                className="material-symbols-outlined text-amber-500 text-title-lg absolute top-4 left-4 animate-lh-twinkle"
+              >
+                celebration
+              </span>
+              <span>Happy New Year 2027</span>
+            </span>
+
+            <motion.button
+              type="button"
+              onClick={handleToggleSound}
+              animate={
+                isMuted
+                  ? { scale: [1, 1.05, 1] }
+                  : { scale: 1 }
+              }
+              transition={isMuted ? { duration: 1.4, repeat: Infinity } : undefined}
+              className={`inline-flex items-center gap-1.5 rounded-full px-gutter-md py-gutter-xs font-label text-label-sm backdrop-blur-md border transition-colors ${
+                isMuted
+                  ? 'bg-amber-400 text-stone-950 border-amber-200 font-semibold shadow-lg'
+                  : 'bg-white/15 text-white border-white/25 hover:bg-white/25'
+              }`}
+            >
+              <span className="material-symbols-outlined text-label-lg" aria-hidden="true">
+                {isMuted ? 'volume_off' : 'volume_up'}
+              </span>
+              <span>{isMuted ? 'Nyalakan Suara' : 'Suara Aktif'}</span>
+            </motion.button>
+          </div>
+
+          {/* Center Tap-to-Play fallback if device completely blocked autoplay */}
+          {isPaused && !videoEnded && (
+            <button
+              type="button"
+              onClick={handleTapVideoSurface}
+              className="relative z-10 my-auto inline-flex flex-col items-center gap-gutter-sm rounded-2xl bg-black/65 backdrop-blur-md border border-amber-300/40 px-gutter-xl py-gutter-lg text-white"
+            >
+              <span
+                className="material-symbols-outlined text-display-lg text-amber-300"
                 style={{ fontVariationSettings: "'FILL' 1" }}
               >
-                auto_awesome
+                play_circle
               </span>
-              <span
-                aria-hidden="true"
-                className="material-symbols-outlined text-primary text-title-lg absolute top-4 right-4 animate-lh-twinkle"
-                style={{ fontVariationSettings: "'FILL' 1", animationDelay: '0.8s' }}
-              >
-                auto_awesome
-              </span>
+              <span className="font-label text-label-lg">Ketuk untuk Putar Kembang Api 2027</span>
+            </button>
+          )}
 
-              <motion.div
-                key={`icon-${burstKey}`}
-                initial={{ scale: 0.4, rotate: -25 }}
-                animate={{ scale: [0.4, 1.18, 1], rotate: [-25, 10, 0] }}
-                transition={{ duration: 0.55, ease: [0.2, 0, 0, 1] }}
-                className="w-16 h-16 rounded-full bg-gradient-to-br from-amber-300 to-secondary-container text-primary flex items-center justify-center shadow-sm animate-wc-bob"
-              >
-                <span
-                  className="material-symbols-outlined text-headline-lg"
-                  style={{ fontVariationSettings: "'FILL' 1" }}
-                  aria-hidden="true"
+          {/* Bottom Controls Overlay */}
+          <div className="relative z-10 w-full max-w-md px-page-margin mt-auto flex flex-col items-center gap-gutter-sm">
+            <AnimatePresence>
+              {showContinueCta ? (
+                <motion.div
+                  initial={{ opacity: 0, y: 18, scale: 0.96 }}
+                  animate={{ opacity: 1, y: 0, scale: 1 }}
+                  transition={{ duration: 0.45, ease: [0.2, 0, 0, 1] }}
+                  className="w-full flex flex-col items-center gap-gutter-sm"
                 >
-                  celebration
-                </span>
-              </motion.div>
-
-              <div className="flex flex-col gap-gutter-sm">
-                <span className="font-mono text-mono-sm text-secondary">
-                  00:00 WIB • Gerbang Terbuka
-                </span>
-                <motion.h1
-                  key={`title-${burstKey}`}
-                  initial={{ opacity: 0, scale: 0.85, y: 10 }}
-                  animate={{ opacity: 1, scale: 1, y: 0 }}
-                  transition={{ delay: 0.1, type: 'spring', stiffness: 250, damping: 16 }}
-                  className="font-headline text-display-lg-mobile md:text-display-lg text-primary text-balance"
-                >
-                  Happy New Year 2027!
-                </motion.h1>
-                <motion.p
-                  initial={{ opacity: 0, y: 6 }}
-                  animate={{ opacity: 1, y: 0 }}
-                  transition={{ delay: 0.22, duration: 0.35 }}
-                  className="font-headline italic text-title-lg text-secondary"
-                >
-                  Happy Newyear MJ! ✨
-                </motion.p>
-                <p className="font-body text-body-md text-on-surface-variant text-pretty">
-                  Waktunya tiba! Peta jejak dan jadwal perjalanan kita di Bogor untuk 1 Januari 2027 sudah bisa dibuka.
-                </p>
-              </div>
-
-              <div className="w-full flex flex-col gap-gutter-sm">
+                  <p className="font-headline italic text-title-lg text-amber-200 text-center drop-shadow">
+                    Happy Newyear MJ! ✨ Perjalanan Bogor kita sudah siap dibuka.
+                  </p>
+                  <motion.button
+                    type="button"
+                    whileHover={{ scale: 1.02 }}
+                    whileTap={{ scale: 0.96 }}
+                    onClick={onContinueUnlocked}
+                    className="w-full inline-flex items-center justify-center gap-gutter-sm rounded-full bg-gradient-to-r from-amber-400 to-secondary-container text-stone-950 px-gutter-xl py-gutter-md font-label text-label-lg font-semibold shadow-xl"
+                  >
+                    <span className="material-symbols-outlined text-title-md" aria-hidden="true">
+                      map
+                    </span>
+                    <span>Buka Peta &amp; Jadwal</span>
+                  </motion.button>
+                  <button
+                    type="button"
+                    onClick={handleReplayVideo}
+                    className="inline-flex items-center gap-1.5 rounded-full bg-white/10 hover:bg-white/20 border border-white/20 px-gutter-lg py-gutter-xs font-label text-label-sm text-white/90"
+                  >
+                    <span className="material-symbols-outlined text-label-lg" aria-hidden="true">
+                      replay
+                    </span>
+                    <span>Putar Ulang Kembang Api</span>
+                  </button>
+                </motion.div>
+              ) : (
                 <motion.button
+                  initial={{ opacity: 0 }}
+                  animate={{ opacity: 0.75 }}
                   type="button"
-                  whileHover={{ scale: 1.02 }}
-                  whileTap={{ scale: 0.96 }}
                   onClick={onContinueUnlocked}
-                  className="w-full inline-flex items-center justify-center gap-gutter-sm rounded-full bg-primary text-on-primary px-gutter-xl py-gutter-md font-label text-label-lg transition-colors duration-state-change ease-state-change hover:bg-primary-container"
+                  className="inline-flex items-center gap-1 rounded-full bg-white/10 border border-white/15 px-gutter-md py-gutter-xs font-label text-label-sm text-white/80 hover:opacity-100"
                 >
-                  <span className="material-symbols-outlined text-title-md" aria-hidden="true">
-                    map
-                  </span>
-                  <span>Buka Peta &amp; Jadwal</span>
+                  <span>Lewati ke Peta &amp; Jadwal →</span>
                 </motion.button>
-
-                <button
-                  type="button"
-                  onClick={launchNewYearFireworks}
-                  className="w-full inline-flex items-center justify-center gap-gutter-xs rounded-full bg-surface-container-low text-secondary border border-outline-variant px-gutter-lg py-gutter-xs font-label text-label-sm hover:bg-surface-container"
-                >
-                  <span className="material-symbols-outlined text-label-lg" aria-hidden="true">
-                    auto_awesome
-                  </span>
-                  <span>Ledakkan Kembang Api Lagi</span>
-                </button>
-              </div>
-            </div>
-          </motion.main>
-        )}
-      </AnimatePresence>
-
-      <footer className="flex items-center justify-center pt-gutter-md border-t border-outline-variant/60">
-        <span className="font-label text-label-sm text-on-surface-variant/80">
-          Waktu disinkronkan langsung dengan server
-        </span>
-      </footer>
-    </div>
+              )}
+            </AnimatePresence>
+          </div>
+        </motion.div>
+      )}
+    </AnimatePresence>
   );
 }
