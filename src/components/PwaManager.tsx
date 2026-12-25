@@ -129,7 +129,7 @@ export function PwaManager() {
               <div className="flex items-start justify-between gap-gutter-sm">
                 <div className="flex items-center gap-gutter-sm">
                   <img
-                    src="/icons/icon-192.png"
+                    src="/icons/icon-hf-192.png"
                     alt="Ikon MJ Journey"
                     className="w-11 h-11 rounded-md border border-outline-variant"
                   />

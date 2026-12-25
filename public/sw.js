@@ -1,13 +1,13 @@
-const CACHE_NAME = 'mj-journey-shell-v3';
+const CACHE_NAME = 'mj-journey-shell-v4';
 const STATIC_ASSETS = [
   '/images/wait-mj-hero.jpg',
   '/images/envelope-wax.png',
   '/images/anniversary-hero.png',
   '/images/memory-sample-1.png',
   '/images/memory-sample-2.png',
-  '/icons/icon-192.png',
-  '/icons/icon-512.png',
-  '/apple-touch-icon.png',
+  '/icons/icon-hf-192.png',
+  '/icons/icon-hf-512.png',
+  '/apple-touch-icon-hf.png',
 ];
 
 self.addEventListener('install', (event) => {
@@ -56,6 +56,7 @@ self.addEventListener('fetch', (event) => {
     url.pathname.startsWith('/images/') ||
     url.pathname.startsWith('/icons/') ||
     url.pathname === '/apple-touch-icon.png' ||
+    url.pathname === '/apple-touch-icon-hf.png' ||
     url.pathname.startsWith('/_next/static/')
   ) {
     event.respondWith(
