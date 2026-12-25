@@ -261,10 +261,10 @@ export function CelebrationScreen({ journey, onBackToMap }: CelebrationScreenPro
             transition={{ delay: 0.18, duration: 0.65, ease: [0.2, 0, 0, 1] }}
             className="font-headline text-display-lg-mobile md:text-display-lg text-primary text-balance"
           >
-            {settings.anniversaryTitle || 'Happy Anniversary 2 Tahun'}
+            {settings.anniversaryTitle || 'Happy Anniversary!'}
           </motion.h1>
           <p className="font-mono text-mono-sm text-secondary">
-            {settings.anniversaryDateRange || '1 Januari 2025 — 1 Januari 2027 • Untuk MJ'}
+            {settings.anniversaryDateRange || '1 Januari 2025 - 1 Januari 2027'}
           </p>
         </div>
       </motion.section>

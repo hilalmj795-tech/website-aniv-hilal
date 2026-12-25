@@ -654,7 +654,7 @@ export function JourneyScreen({
                       <span className="material-symbols-outlined text-title-md" aria-hidden="true">
                         celebration
                       </span>
-                      <span>Buka Layar Happy Anniversary 2 Tahun</span>
+                      <span>Buka Layar Happy Anniversary!</span>
                     </motion.button>
                   </motion.div>
                 )}

@@ -23,8 +23,8 @@ function createDefaultDb(): DatabaseSchema {
       requirePin: true,
       accessPin: '010127',
       adminPassword: process.env.ADMIN_PASSWORD || 'admin123',
-      anniversaryTitle: 'Happy Anniversary 2 Tahun',
-      anniversaryDateRange: '1 Januari 2025 — 1 Januari 2027 • Untuk MJ',
+      anniversaryTitle: 'Happy Anniversary!',
+      anniversaryDateRange: '1 Januari 2025 - 1 Januari 2027',
       anniversaryMessage:
         'Terima kasih sudah menemani dua tahun yang penuh tawa, cerita, dan perjalanan kecil seperti hari ini di Bogor. Semoga setiap langkah kita di tahun 2027 dan seterusnya selalu hangat, saling menguatkan, dan penuh kenangan baru yang layak kita simpan bersama.',
       anniversarySignature: '— Dengan penuh sayang',
