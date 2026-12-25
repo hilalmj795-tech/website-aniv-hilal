@@ -230,11 +230,8 @@ export function JourneyScreen({
         transition={{ duration: 0.4, ease: [0.2, 0, 0, 1] }}
         className="flex flex-col gap-gutter-md"
       >
-        <div className="flex items-start justify-between gap-gutter-md">
+        <div className="flex items-center justify-between gap-gutter-md">
           <div className="flex flex-col gap-gutter-xs">
-            <span className="font-mono text-mono-sm text-secondary">
-              Happy Newyear MJ! • 2027
-            </span>
             <h1 className="font-headline text-headline-lg text-on-surface text-balance">
               Jejak Kita di Bogor
             </h1>
